@@ -1,0 +1,86 @@
+/* Kai-Story dark theme — tuned to docs/ui-reference-play-screen.jpg */
+:root {
+  --bg: #0d0f12;
+  --bg-raised: #15181d;
+  --bg-row: #101318;
+  --border: #23272e;
+  --text: #e8eaed;
+  --text-dim: #9aa2ad;
+  --accent: #4f8cff;
+  --ok: #3fbf6f;
+  --warn: #d9a03f;
+  --fail: #d95f4f;
+  --radius: 10px;
+  --font-ui: system-ui, 'Segoe UI', Roboto, sans-serif;
+  --font-story: Georgia, 'Noto Serif', serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-ui);
+  -webkit-font-smoothing: antialiased;
+}
+
+a {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+button {
+  font: inherit;
+  cursor: pointer;
+}
+
+input {
+  font: inherit;
+  background: var(--bg-raised);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 12px 14px;
+  width: 100%;
+}
+
+input:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+
+.primary {
+  background: var(--accent);
+  border: none;
+  border-radius: var(--radius);
+  color: #fff;
+  padding: 13px 18px;
+  width: 100%;
+  font-weight: 600;
+}
+
+.primary:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.card {
+  background: var(--bg-raised);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 18px;
+}
+
+.dim {
+  color: var(--text-dim);
+}
+
+.error-text {
+  color: var(--fail);
+  font-size: 0.9rem;
+}

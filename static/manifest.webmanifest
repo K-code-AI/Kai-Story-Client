@@ -1,0 +1,19 @@
+{
+  "name": "Kai-Story",
+  "short_name": "Kai-Story",
+  "description": "Play AI-driven stories hosted on your own server.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0d0f12",
+  "theme_color": "#0d0f12",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "type": "image/svg+xml",
+      "sizes": "any",
+      "purpose": "any"
+    }
+  ]
+}
