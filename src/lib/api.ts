@@ -26,9 +26,31 @@ export interface SystemInfo {
   has_users: boolean;
 }
 
+export interface StorySummary {
+  id: number;
+  title: string;
+  premise: string | null;
+  character_name: string | null;
+  tone: string | null;
+  status: string;
+  created_at: string;
+  updated_at: string;
+  last_line: string | null;
+}
+
 export interface StoryList {
-  items: unknown[];
+  items: StorySummary[];
   total: number;
+}
+
+export interface StoryTurn {
+  id: number;
+  seq: number;
+  user_input: string | null;
+  narrative: string;
+  choices: string[];
+  model: string | null;
+  created_at: string;
 }
 
 function base(): string {
@@ -91,5 +113,28 @@ export const api = {
 
   logout: () => request<{ ok: boolean }>('/api/v1/auth/logout', { method: 'POST' }),
 
-  stories: () => request<StoryList>('/api/v1/stories')
+  stories: () => request<StoryList>('/api/v1/stories'),
+
+  createStory: (body: {
+    title: string;
+    premise?: string;
+    character_name?: string;
+    tone?: string;
+  }) =>
+    request<{ story: StorySummary; opening: StoryTurn }>('/api/v1/stories', {
+      method: 'POST',
+      body
+    }),
+
+  story: (id: number) =>
+    request<{ story: StorySummary; turns: StoryTurn[] }>(`/api/v1/stories/${id}`),
+
+  addTurn: (id: number, action: string | null) =>
+    request<{ turn: StoryTurn }>(`/api/v1/stories/${id}/turns`, {
+      method: 'POST',
+      body: { action }
+    }),
+
+  archiveStory: (id: number) =>
+    request<{ ok: boolean }>(`/api/v1/stories/${id}/archive`, { method: 'POST' })
 };

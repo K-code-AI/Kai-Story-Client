@@ -4,12 +4,14 @@
   import { api, ApiError, type StoryList } from '#lib/api';
   import { authToken, currentUser } from '#lib/config';
   import { socket } from '#lib/ws';
+  import NewStory from './NewStory.svelte';
 
   const connState = socket.state;
 
   let stories: StoryList = { items: [], total: 0 };
   let loading = true;
   let error = '';
+  let creating = false;
 
   onMount(() => {
     if (!$authToken) {
@@ -27,12 +29,14 @@
       stories = await api.stories();
     } catch (e) {
       error = e instanceof ApiError ? e.message : 'Failed to load stories';
-      if (e instanceof ApiError && e.status === 401) {
-        goto('/');
-      }
+      if (e instanceof ApiError && e.status === 401) goto('/');
     } finally {
       loading = false;
     }
+  }
+
+  function opened(id: number) {
+    goto(`/story/${id}`);
   }
 </script>
 
@@ -40,26 +44,48 @@
   <header>
     <h1>Stories</h1>
     <span class="dot" data-open={$connState} title="Server connection"></span>
+    <div class="spacer"></div>
+    {#if !creating}
+      <button class="new" onclick={() => (creating = true)}>+ New story</button>
+    {/if}
   </header>
 
-  {#if loading}
+  {#if creating}
+    <NewStory
+      onCreated={(id) => {
+        creating = false;
+        opened(id);
+      }}
+      onCancel={() => (creating = false)}
+    />
+  {:else if loading}
     <p class="dim">Loading…</p>
   {:else if error}
     <p class="error-text">{error}</p>
-    <button class="probe" on:click={load}>Retry</button>
+    <button class="probe" onclick={load}>Retry</button>
   {:else if stories.total === 0}
     <div class="empty">
       <div class="empty-icon">✦</div>
       <p class="dim">No stories yet.</p>
       <p class="dim small">
-        Stories will appear here once the Server is set up and a world is
-        born. Signed in as <strong>{$currentUser?.username}</strong>.
+        Tap <strong>New story</strong> and describe a world. Signed in as
+        <strong>{$currentUser?.username}</strong>.
       </p>
     </div>
   {:else}
     <ul>
-      {#each stories.items as story}
-        <li class="card">{JSON.stringify(story)}</li>
+      {#each stories.items as story (story.id)}
+        <li>
+          <button class="story-card" onclick={() => opened(story.id)}>
+            <span class="story-title">{story.title}</span>
+            {#if story.last_line}
+              <span class="story-line">{story.last_line}</span>
+            {/if}
+            <span class="story-meta"
+              >{new Date(story.updated_at).toLocaleDateString()} · {story.character_name ?? '—'}</span
+            >
+          </button>
+        </li>
       {/each}
     </ul>
   {/if}
@@ -75,10 +101,14 @@
     display: flex;
     align-items: center;
     gap: 10px;
+    margin-bottom: 14px;
   }
   h1 {
     margin: 0;
     font-size: 1.4rem;
+  }
+  .spacer {
+    flex: 1;
   }
   .dot {
     width: 9px;
@@ -91,6 +121,10 @@
   }
   .dot[data-open='connecting'] {
     background: var(--warn);
+  }
+  .new {
+    padding: 7px 14px;
+    font-size: 0.9rem;
   }
   .empty {
     text-align: center;
@@ -109,6 +143,35 @@
     margin: 0;
     display: grid;
     gap: 10px;
+  }
+  .story-card {
+    width: 100%;
+    text-align: left;
+    background: var(--bg-raised);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 14px 16px;
+    display: grid;
+    gap: 4px;
+    cursor: pointer;
+  }
+  .story-card:hover {
+    border-color: var(--accent);
+  }
+  .story-title {
+    font-weight: 600;
+  }
+  .story-line {
+    color: var(--text-dim);
+    font-size: 0.88rem;
+    font-family: var(--font-story);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .story-meta {
+    color: var(--text-dim);
+    font-size: 0.75rem;
   }
   .probe {
     background: transparent;
