@@ -18,6 +18,7 @@
 
   const nav = [
     { href: '/stories', label: 'Stories', icon: '✦' },
+    { href: '/characters', label: 'Cast', icon: '❖' },
     { href: '/settings', label: 'Settings', icon: '⚙' }
   ];
 

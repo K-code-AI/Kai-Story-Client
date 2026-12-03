@@ -26,6 +26,15 @@ export interface SystemInfo {
   has_users: boolean;
 }
 
+export interface StoryProgress {
+  chapter: number;
+  chapter_title: string | null;
+  scene: number;
+  scene_title: string | null;
+  scene_location: string | null;
+  turns: number;
+}
+
 export interface StorySummary {
   id: number;
   title: string;
@@ -36,6 +45,8 @@ export interface StorySummary {
   created_at: string;
   updated_at: string;
   last_line: string | null;
+  /** Null on responses that did not compute it (a fresh save, a patch). */
+  progress: StoryProgress | null;
 }
 
 export interface StoryList {
@@ -46,12 +57,56 @@ export interface StoryList {
 export interface StoryTurn {
   id: number;
   seq: number;
+  scene_id: number | null;
   user_input: string | null;
   narrative: string;
   choices: string[];
   model: string | null;
   created_at: string;
 }
+
+export interface Character {
+  id: number;
+  name: string;
+  summary: string | null;
+  personality: string | null;
+  appearance: string | null;
+  greeting: string | null;
+  example_dialogs: string | null;
+  stats: Record<string, string | number>;
+  portrait_ref: string | null;
+  tags: string[];
+  source: string;
+  created_at: string;
+  updated_at: string;
+}
+
+/** What POST /characters/import says a card file holds. */
+export interface CardPreview {
+  spec: string;
+  spec_version: string;
+  name: string;
+  nickname: string;
+  creator: string;
+  character_version: string;
+  summary: string;
+  personality: string;
+  greeting: string;
+  tags: string[];
+  /** Fields this card carries that Kai has nowhere to put. */
+  unacted: string[];
+  warnings: string[];
+}
+
+export interface ImportPreview {
+  token: string;
+  expires_in: number;
+  is_duplicate: boolean;
+  duplicate_of: { id: number; name: string } | null;
+  preview: CardPreview;
+}
+
+export type ExportFormat = 'png-card-v3' | 'png-card-v2' | 'json';
 
 function base(): string {
   const url = get(serverUrl) || (typeof window !== 'undefined' ? window.location.origin : '');
@@ -136,5 +191,71 @@ export const api = {
     }),
 
   archiveStory: (id: number) =>
-    request<{ ok: boolean }>(`/api/v1/stories/${id}/archive`, { method: 'POST' })
+    request<{ ok: boolean }>(`/api/v1/stories/${id}/archive`, { method: 'POST' }),
+
+  characters: () => request<{ characters: Character[] }>('/api/v1/characters'),
+
+  character: (id: number) => request<Character>(`/api/v1/characters/${id}`),
+
+  /** Read a card file and ask what is in it. Nothing is written until confirm. */
+  importCard: (file_b64: string, filename: string) =>
+    request<ImportPreview>('/api/v1/characters/import', {
+      method: 'POST',
+      body: { file_b64, filename }
+    }),
+
+  confirmImport: (token: string, force = false) =>
+    request<Character & { card?: { spec: string; unacted: string[]; warnings: string[] } }>(
+      '/api/v1/characters/import/confirm',
+      { method: 'POST', body: { token, force } }
+    ),
+
+  deleteCharacter: (id: number) =>
+    request<{ ok: boolean }>(`/api/v1/characters/${id}`, { method: 'DELETE' })
 };
+
+/** Reads a picked file into the base64 the import endpoint wants. */
+export async function fileToBase64(file: File): Promise<string> {
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  let binary = '';
+  // Chunks, because String.fromCharCode(...bytes) blows the stack on a 20 MB card.
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  }
+  return btoa(binary);
+}
+
+/**
+ * Downloads a card export. This cannot be a plain link: the Server wants an
+ * Authorization header, and a link navigates without one.
+ */
+export async function downloadCard(id: number, format: ExportFormat): Promise<void> {
+  const token = get(authToken);
+  let res: Response;
+  try {
+    res = await fetch(`${base()}/api/v1/characters/${id}/export?format=${format}`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {}
+    });
+  } catch {
+    throw new ApiError('unreachable', `Cannot reach Server at ${base()}`, 0);
+  }
+  if (!res.ok) {
+    const err = await res.json().catch(() => null);
+    throw new ApiError(
+      (err as { error?: { code?: string } })?.error?.code ?? `http_${res.status}`,
+      (err as { error?: { message?: string } })?.error?.message ?? `Export failed (${res.status})`,
+      res.status
+    );
+  }
+  const disposition = res.headers.get('content-disposition') ?? '';
+  const named = /filename="?([^";]+)"?/.exec(disposition);
+  const url = URL.createObjectURL(await res.blob());
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = named?.[1] ?? `character.${format === 'json' ? 'json' : 'png'}`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}
+
