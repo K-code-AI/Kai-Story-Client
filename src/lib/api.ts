@@ -108,6 +108,36 @@ export interface ImportPreview {
 
 export type ExportFormat = 'png-card-v3' | 'png-card-v2' | 'json';
 
+/** The story's own numbers, copied from the character once and then its own. */
+export interface StoryStateDoc {
+  revision: number;
+  state: {
+    stats: Record<string, number>;
+    inventory: { name: string; qty: number }[];
+    quests: { name: string; note: string | null; status: string }[];
+    checks: CheckResult[];
+  };
+  block: string;
+  ops: string[];
+}
+
+export interface CheckResult {
+  skill: string | null;
+  /** Where the modifier came from: the sheet, nothing written down, or no skill. */
+  source?: 'sheet' | 'untrained' | 'none';
+  stat?: string | null;
+  skill_value?: number;
+  circumstance?: number;
+  bonus_requested?: number;
+  note?: string;
+  dc: number;
+  bonus: number;
+  expression: string;
+  rolls: number[];
+  total: number;
+  success: boolean;
+}
+
 export interface Memory {
   id: number;
   kind: string;
@@ -128,8 +158,7 @@ export interface MemoryResult {
   memory: Memory | null;
 }
 
-export interface MemoryContext {
-  query: string;
+export interface MemoryContext {  query: string;
   block: string;
   budget: number;
   /** Rows in the store, rows that made the cut, tokens the block costs. */
@@ -244,6 +273,16 @@ export const api = {
 
   deleteCharacter: (id: number) =>
     request<{ ok: boolean }>(`/api/v1/characters/${id}`, { method: 'DELETE' }),
+
+  /** The authoritative document, plus the exact text the GM is shown. */
+  state: (storyId: number) => request<StoryStateDoc>(`/api/v1/stories/${storyId}/state`),
+
+  /** The server rolls; naming a skill takes the modifier off the sheet. */
+  check: (storyId: number, body: { dc: number; skill?: string; bonus?: number }) =>
+    request<{ status: string; reason: string | null; result: CheckResult | null }>(
+      `/api/v1/stories/${storyId}/checks`,
+      { method: 'POST', body }
+    ),
 
   memories: (storyId: number, q?: string) =>
     request<{ memories: Memory[]; total: number; kinds: string[]; index: Record<string, unknown> }>(

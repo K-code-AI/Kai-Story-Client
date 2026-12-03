@@ -6,6 +6,7 @@
   import { authToken } from '#lib/config';
   import { socket, type KaiEvent } from '#lib/ws';
   import Memory from './Memory.svelte';
+  import Roll from './Roll.svelte';
 
   const connState = socket.state;
 
@@ -216,6 +217,7 @@
     {/if}
   {/if}
   {#if story}
+    <Roll {storyId} since={turns.length} />
     <Memory {storyId} since={turns.length} />
   {/if}
 </div>
