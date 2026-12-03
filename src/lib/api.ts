@@ -108,6 +108,38 @@ export interface ImportPreview {
 
 export type ExportFormat = 'png-card-v3' | 'png-card-v2' | 'json';
 
+export interface Memory {
+  id: number;
+  kind: string;
+  text: string;
+  importance: number;
+  pinned: boolean;
+  /** `model` when Kai decided it mattered, `player` when you typed it. */
+  source: string;
+  turn_id: number | null;
+  embedded: boolean;
+  created_at: string | null;
+  updated_at: string | null;
+}
+
+export interface MemoryResult {
+  status: string;
+  reason?: string;
+  memory: Memory | null;
+}
+
+export interface MemoryContext {
+  query: string;
+  block: string;
+  budget: number;
+  /** Rows in the store, rows that made the cut, tokens the block costs. */
+  store: number;
+  used: number;
+  approx_tokens: number;
+  index: string;
+  embedded: boolean;
+}
+
 function base(): string {
   const url = get(serverUrl) || (typeof window !== 'undefined' ? window.location.origin : '');
   return url.replace(/\/+$/, '');
@@ -211,7 +243,32 @@ export const api = {
     ),
 
   deleteCharacter: (id: number) =>
-    request<{ ok: boolean }>(`/api/v1/characters/${id}`, { method: 'DELETE' })
+    request<{ ok: boolean }>(`/api/v1/characters/${id}`, { method: 'DELETE' }),
+
+  memories: (storyId: number, q?: string) =>
+    request<{ memories: Memory[]; total: number; kinds: string[]; index: Record<string, unknown> }>(
+      `/api/v1/stories/${storyId}/memories${q ? `?q=${encodeURIComponent(q)}` : ''}`
+    ),
+
+  remember: (storyId: number, body: { text: string; kind?: string; importance?: number }) =>
+    request<MemoryResult>(`/api/v1/stories/${storyId}/memories`, { method: 'POST', body }),
+
+  patchMemory: (storyId: number, memoryId: number, body: { pinned?: boolean }) =>
+    request<MemoryResult>(`/api/v1/stories/${storyId}/memories/${memoryId}`, {
+      method: 'PATCH',
+      body
+    }),
+
+  forgetMemory: (storyId: number, memoryId: number) =>
+    request<MemoryResult>(`/api/v1/stories/${storyId}/memories/${memoryId}`, {
+      method: 'DELETE'
+    }),
+
+  /** The literal block the next turn would be sent, for this query. */
+  memoryContext: (storyId: number, q = '') =>
+    request<MemoryContext>(
+      `/api/v1/stories/${storyId}/memory/context?q=${encodeURIComponent(q)}`
+    )
 };
 
 /** Reads a picked file into the base64 the import endpoint wants. */

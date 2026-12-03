@@ -5,6 +5,7 @@
   import { api, ApiError, type StorySummary, type StoryTurn } from '#lib/api';
   import { authToken } from '#lib/config';
   import { socket, type KaiEvent } from '#lib/ws';
+  import Memory from './Memory.svelte';
 
   const connState = socket.state;
 
@@ -213,6 +214,9 @@
         {/if}
       </section>
     {/if}
+  {/if}
+  {#if story}
+    <Memory {storyId} since={turns.length} />
   {/if}
 </div>
 
