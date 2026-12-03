@@ -1,7 +1,7 @@
 <script lang="ts">
   import { goto } from '$app/navigation';
   import { onMount } from 'svelte';
-  import { api, ApiError, type StoryList } from '#lib/api';
+  import { api, ApiError, type StoryList, type StorySummary } from '#lib/api';
   import { authToken, currentUser } from '#lib/config';
   import { socket } from '#lib/ws';
   import NewStory from './NewStory.svelte';
@@ -37,6 +37,13 @@
 
   function opened(id: number) {
     goto(`/story/${id}`);
+  }
+
+  /** The line a tile is picked by: where the story stopped, not when. */
+  function where(story: StorySummary): string {
+    const p = story.progress;
+    if (!p || p.chapter === 0) return '';
+    return `Continue Chapter ${p.chapter}${p.scene > 0 ? ` · Scene ${p.scene}` : ' · between scenes'}`;
   }
 </script>
 
@@ -80,6 +87,9 @@
             <span class="story-title">{story.title}</span>
             {#if story.last_line}
               <span class="story-line">{story.last_line}</span>
+            {/if}
+            {#if where(story)}
+              <span class="story-where">{where(story)}</span>
             {/if}
             <span class="story-meta"
               >{new Date(story.updated_at).toLocaleDateString()} · {story.character_name ?? '—'}</span
@@ -168,6 +178,10 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+  .story-where {
+    color: var(--accent);
+    font-size: 0.75rem;
   }
   .story-meta {
     color: var(--text-dim);

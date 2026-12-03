@@ -22,6 +22,14 @@
   let scroller: HTMLDivElement | undefined = $state();
   let storyId = $derived(Number(page.params.id));
 
+  /** Where we are, in the words the shelf used: "Chapter 2 · Scene 3 — Dockside". */
+  let where = $derived.by(() => {
+    const p = story?.progress;
+    if (!p || p.chapter === 0) return '';
+    const scene = p.scene > 0 ? `Scene ${p.scene}` : 'between scenes';
+    return `Chapter ${p.chapter} · ${scene}${p.scene_location ? ` — ${p.scene_location}` : ''}`;
+  });
+
   onMount(() => {
     if (!$authToken) {
       goto('/');
@@ -100,6 +108,7 @@
       {
         id: -Date.now(),
         seq: turns.length,
+        scene_id: null, // not filed under a scene until the Server says so
         user_input: action,
         narrative: '',
         choices: [],
@@ -140,6 +149,9 @@
   {#if loadError}
     <p class="error-text center">{loadError}</p>
   {:else}
+    {#if where}
+      <p class="where">{where}</p>
+    {/if}
     <div class="art" aria-hidden="true">
       <span class="art-hint">scene art · coming with image generation</span>
     </div>
@@ -249,6 +261,13 @@
   }
   .dot[data-open='connecting'] {
     background: var(--warn);
+  }
+  .where {
+    margin: 0 0 10px;
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text-dim);
   }
   .art {
     aspect-ratio: 16 / 7;
