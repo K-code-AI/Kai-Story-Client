@@ -45,6 +45,10 @@ export interface StorySummary {
   created_at: string;
   updated_at: string;
   last_line: string | null;
+  genre: string | null;
+  tags: string[];
+  /** A `data:` ref into the Server's storage; null until a cover exists. */
+  cover_image: string | null;
   /** Null on responses that did not compute it (a fresh save, a patch). */
   progress: StoryProgress | null;
 }
@@ -355,3 +359,59 @@ export async function downloadCard(id: number, format: ExportFormat): Promise<vo
   URL.revokeObjectURL(url);
 }
 
+
+/** Pictures held in the Server's storage.
+ *
+ * A `data:...` ref is not a URL. The Server answers `/api/v1/media` only for a
+ * request carrying the same bearer token as everything else — a picture address
+ * that works with no header is an address that also works in somebody else's
+ * browser history, and these are characters' faces — so the Client fetches the
+ * bytes and shows an object URL instead.
+ *
+ * One fetch per reference for the life of the session: the cast list re-renders
+ * on every keystroke of its filter, and a miss is cached as firmly as a hit, so
+ * a character whose art did not survive an import stops being asked for on every
+ * navigation. Object URLs are released together on sign-out rather than when a
+ * component goes away — releasing earlier can pull a picture out from under a
+ * tile that is still on screen, and a session's worth of portraits is a few
+ * megabytes on a machine that is also holding a model.
+ */
+const pictureCache = new Map<string, Promise<string | null>>();
+
+/** The picture behind a ref, or null for "no art" — which is not an error. */
+export function pictureUrl(ref: string | null | undefined): Promise<string | null> | null {
+  if (!ref) return null;
+  const key = `${base()}|${ref}`;
+  const known = pictureCache.get(key);
+  if (known) return known;
+  const pending = fetchPicture(ref);
+  pictureCache.set(key, pending);
+  return pending;
+}
+
+async function fetchPicture(ref: string): Promise<string | null> {
+  const token = get(authToken);
+  try {
+    const res = await fetch(`${base()}/api/v1/media?ref=${encodeURIComponent(ref)}`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {}
+    });
+    if (!res.ok) return null;
+    const blob = await res.blob();
+    // The Server names the type from the bytes, so a hit is always an image.
+    if (!blob.type.startsWith('image/')) return null;
+    return URL.createObjectURL(blob);
+  } catch {
+    return null; // offline, or the Server is restarting: the tile is the answer
+  }
+}
+
+/** Drop every cached picture. Called when this browser stops being you. */
+export function forgetPictures(): void {
+  const held = [...pictureCache.values()];
+  pictureCache.clear();
+  for (const p of held) {
+    void p.then((url) => {
+      if (url) URL.revokeObjectURL(url);
+    });
+  }
+}

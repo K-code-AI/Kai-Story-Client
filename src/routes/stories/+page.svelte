@@ -1,6 +1,7 @@
 <script lang="ts">
   import { goto } from '$app/navigation';
   import { onMount } from 'svelte';
+  import Picture from '#lib/Picture.svelte';
   import { api, ApiError, type StoryList, type StorySummary } from '#lib/api';
   import { authToken, currentUser } from '#lib/config';
   import { socket } from '#lib/ws';
@@ -84,6 +85,9 @@
       {#each stories.items as story (story.id)}
         <li>
           <button class="story-card" onclick={() => opened(story.id)}>
+            {#if story.cover_image}
+              <Picture ref={story.cover_image} name={story.title} alt={`${story.title} cover`} />
+            {/if}
             <span class="story-title">{story.title}</span>
             {#if story.last_line}
               <span class="story-line">{story.last_line}</span>
@@ -155,6 +159,9 @@
     gap: 10px;
   }
   .story-card {
+    /* A cover is a strip, not a face: the tile only appears when there is art. */
+    --pic-w: 100%;
+    --pic-h: 104px;
     width: 100%;
     text-align: left;
     background: var(--bg-raised);

@@ -8,6 +8,7 @@
     type Character,
     type ImportPreview
   } from '#lib/api';
+  import Picture from '#lib/Picture.svelte';
   import { authToken } from '#lib/config';
 
   /** The Server refuses a PNG bigger than this, so say so before reading it. */
@@ -163,7 +164,7 @@
       {#each characters as person (person.id)}
         <li>
           <button class="cast-card" onclick={() => goto(`/characters/${person.id}`)}>
-            <span class="portrait" aria-hidden="true">{person.name.slice(0, 1) || '?'}</span>
+            <Picture ref={person.portrait_ref} name={person.name} />
             <span class="cast-body">
               <span class="cast-name">{person.name}</span>
               {#if person.summary}
@@ -291,18 +292,6 @@
   }
   .cast-card:hover {
     border-color: var(--accent);
-  }
-  .portrait {
-    width: 44px;
-    height: 44px;
-    flex: none;
-    border-radius: 8px;
-    background: var(--bg);
-    border: 1px solid var(--border);
-    display: grid;
-    place-items: center;
-    font-weight: 700;
-    color: var(--text-dim);
   }
   .cast-body {
     display: grid;

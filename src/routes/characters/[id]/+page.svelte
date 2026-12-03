@@ -1,5 +1,6 @@
 <script lang="ts">
   import { goto } from '$app/navigation';
+  import Picture from '#lib/Picture.svelte';
   import { onMount } from 'svelte';
   import { page } from '$app/state';
   import {
@@ -89,12 +90,12 @@
     <button class="probe" onclick={load}>Retry</button>
   {:else if person}
     <div class="head">
-      <div class="portrait" aria-hidden="true">{person.name.slice(0, 1) || '?'}</div>
+      <Picture ref={person.portrait_ref} name={person.name} />
       <div class="head-body">
         <h1>{person.name}</h1>
         <p class="dim small">
           {label(person.source)}
-          {#if person.portrait_ref}· art kept with the card{/if}
+          {#if !person.portrait_ref}· no portrait yet{/if}
         </p>
         {#if person.tags.length}
           <ul class="tags">
@@ -178,19 +179,10 @@
     display: flex;
     gap: 14px;
     align-items: flex-start;
-  }
-  .portrait {
-    width: 64px;
-    height: 64px;
-    flex: none;
-    border-radius: 10px;
-    background: var(--bg-raised);
-    border: 1px solid var(--border);
-    display: grid;
-    place-items: center;
-    font-size: 1.5rem;
-    font-weight: 700;
-    color: var(--text-dim);
+    --pic-w: 64px;
+    --pic-h: 64px;
+    --pic-radius: 10px;
+    --pic-letter: 1.5rem;
   }
   .head-body {
     min-width: 0;

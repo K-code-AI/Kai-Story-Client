@@ -1,6 +1,6 @@
 <script lang="ts">
   import { goto } from '$app/navigation';
-  import { api } from '#lib/api';
+  import { api, forgetPictures } from '#lib/api';
   import { authToken, clearSession, currentUser, serverUrl } from '#lib/config';
   import { socket } from '#lib/ws';
 
@@ -18,6 +18,8 @@
       /* token path does not use cookies; best-effort */
     }
     socket.disconnect();
+    // Faces are the one cache that outliving the login would be noticed in.
+    forgetPictures();
     clearSession();
     goto('/');
   }
