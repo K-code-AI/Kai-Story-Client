@@ -83,8 +83,11 @@ export interface StorySummary {
 /** What Kai would draw for a story between turns, and why it would not. */
 export interface AutoPlan {
   story_id: number;
+  /** `scene` | `cover` | `portrait` — the slot this answer is about. */
+  slot: string | null;
+  /** The scene the chosen slot belongs to. A cover belongs to none. */
   scene_id: number | null;
-  /** True when a turn ending right now would start a render. */
+  /** True when a turn ending right now would start a render somewhere. */
   will_draw: boolean;
   /** `would_draw` | `drawing` | `already_drawn` | `engine_offline` | `no_checkpoint` | ... */
   reason: string;
@@ -94,6 +97,14 @@ export interface AutoPlan {
   prompt: string | null;
   /** The job id for this slot, so a page can tell a render from a refusal. */
   job: string | null;
+  /** This scene's own answer, which a cover winning the turn does not rewrite. */
+  scene: {
+    scene_id: number | null;
+    job: string | null;
+    reason: string;
+    message: string | null;
+    will_draw: boolean;
+  };
 }
 
 export interface StoryList {

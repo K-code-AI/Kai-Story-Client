@@ -52,9 +52,16 @@
   const drawing = $derived(job !== null && job.status === 'running');
   const percent = $derived(job?.progress?.percent ?? null);
   const stage = $derived(job?.progress?.stage || job?.progress?.state || '');
-  /** Why an empty slot is empty, once the Server has been asked. */
+  /** Why an empty slot is empty, once the Server has been asked.
+   *
+   * The scene's own answer, not the plan's: Kai may be busy with the story's
+   * cover while this beat waits for its background, and "the cover is drawn
+   * now" is not an answer to "why is the beach blank".
+   */
   const why = $derived(
-    ref === null && plan !== null && !plan.will_draw && sceneId !== null ? plan.message : null
+    ref === null && plan !== null && !plan.scene.will_draw && sceneId !== null
+      ? plan.scene.message
+      : null
   );
 
   /** Does this job belong to the beat on screen? Kai's between-turn renders do. */
