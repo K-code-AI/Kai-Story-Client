@@ -18,6 +18,10 @@
   let choices = $state<string[]>([]);
   let busy = $state(false); // a turn is in flight
   let error = $state('');
+  // Why this pause is longer than a pause should be. Under some GPU policies a
+  // picture took the story model off the card, and a reload is minutes on a
+  // cold disk. A spinner that hides that teaches the player that Kai is slow.
+  let waiting = $state('');
   let freeText = $state('');
   let freeMode = $state(false);
   let loadError = $state('');
@@ -62,7 +66,8 @@
     const offs = [
       socket.on('turn.delta', onDelta),
       socket.on('turn.complete', onComplete),
-      socket.on('turn.error', onTurnError)
+      socket.on('turn.error', onTurnError),
+      socket.on('gpu.wake', onWake)
     ];
     load();
     return () => offs.forEach((off) => off());
@@ -105,6 +110,7 @@
     load(); // refresh transcript authoritatively (cheap, keeps state honest)
     choices = p.choices ?? [];
     busy = false;
+    waiting = '';
     scrollToBottom();
   }
 
@@ -114,13 +120,26 @@
     streamText = '';
     streamingTurnId = null;
     busy = false;
+    waiting = '';
     error = p.message ?? 'The story failed to continue. Try again.';
+  }
+
+  function onWake(ev: KaiEvent) {
+    if (!mine(ev)) return;
+    const p = ev.payload as { seconds?: number; ready?: boolean };
+    // The server measured the reload, so the number here is not a guess at how
+    // long to tell somebody to wait — it is how long the last one took.
+    const secs = Math.max(1, Math.round(p.seconds ?? 0));
+    waiting = p.ready
+      ? `Kai is bringing the story back onto the graphics card — about ${secs}s.`
+      : `The story model is off the graphics card and did not come back. This turn may fail.`;
   }
 
   async function act(action: string) {
     if (busy) return;
     busy = true;
     error = '';
+    waiting = '';
     choices = [];
     freeMode = false;
     freeText = '';
@@ -199,6 +218,9 @@
       {#if streamText}
         <p class="narrative streaming">{streamText}<span class="caret">▌</span></p>
       {:else if busy}
+        {#if waiting}
+          <p class="waiting">{waiting}</p>
+        {/if}
         <p class="thinking"><span></span><span></span><span></span></p>
       {/if}
     </div>
@@ -332,6 +354,12 @@
     50% {
       opacity: 0;
     }
+  }
+  .waiting {
+    margin: 6px 0 0;
+    font-size: 0.8rem;
+    color: var(--text-dim);
+    font-style: italic;
   }
   .thinking {
     display: flex;
