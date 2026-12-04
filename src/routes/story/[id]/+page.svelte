@@ -7,6 +7,7 @@
   import { socket, type KaiEvent } from '#lib/ws';
   import Memory from './Memory.svelte';
   import Roll from './Roll.svelte';
+  import Art from './Art.svelte';
 
   const connState = socket.state;
 
@@ -31,6 +32,26 @@
     const scene = p.scene > 0 ? `Scene ${p.scene}` : 'between scenes';
     return `Chapter ${p.chapter} · ${scene}${p.scene_location ? ` — ${p.scene_location}` : ''}`;
   });
+
+  // The scene's row id is what an art ask is filed against; a position like
+  // "chapter 2, scene 3" cannot be PUT on. Both come from progress, so the
+  // picture on screen and the words above it are read from one place.
+  let sceneId = $derived(story?.progress?.scene_id ?? null);
+  let sceneRef = $derived(story?.progress?.scene_background_ref ?? null);
+  let artCaption = $derived(
+    [story?.progress?.scene_title, story?.progress?.scene_location]
+      .filter((part): part is string => typeof part === 'string' && part.length > 0)
+      .join(' — ')
+  );
+
+  /** Re-read where we stand after a picture lands, leaving the transcript alone. */
+  async function refreshWhereWeStand() {
+    try {
+      story = (await api.story(storyId)).story;
+    } catch {
+      /* the next turn's reload will say what is true */
+    }
+  }
 
   onMount(() => {
     if (!$authToken) {
@@ -154,9 +175,15 @@
     {#if where}
       <p class="where">{where}</p>
     {/if}
-    <div class="art" aria-hidden="true">
-      <span class="art-hint">scene art · coming with image generation</span>
-    </div>
+    {#if story}
+      <Art
+        {storyId}
+        sceneId={sceneId}
+        ref={sceneRef}
+        caption={artCaption}
+        onfiled={refreshWhereWeStand}
+      />
+    {/if}
 
     <div class="transcript">
       {#each turns as t (t.id)}
@@ -274,22 +301,6 @@
     text-transform: uppercase;
     letter-spacing: 0.06em;
     color: var(--text-dim);
-  }
-  .art {
-    aspect-ratio: 16 / 7;
-    border: 1px dashed var(--border);
-    border-radius: var(--radius);
-    display: grid;
-    place-items: center;
-    background:
-      radial-gradient(120% 120% at 50% 0%, #1a2030 0%, var(--bg-raised) 60%);
-  }
-  .art-hint {
-    color: var(--text-dim);
-    font-size: 0.72rem;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    opacity: 0.55;
   }
   .transcript {
     display: grid;

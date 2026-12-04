@@ -30,9 +30,32 @@ export interface StoryProgress {
   chapter: number;
   chapter_title: string | null;
   scene: number;
+  /** The open scene's row id — the row art is asked for. Null between beats. */
+  scene_id: number | null;
   scene_title: string | null;
   scene_location: string | null;
+  /** The scene's background, or null for "nothing drawn for this beat yet". */
+  scene_background_ref: string | null;
   turns: number;
+}
+
+/** One render, from the ask to the picture. */
+export interface PictureJob {
+  id: string;
+  kind: string;
+  prompt: string;
+  subject: Record<string, number | string>;
+  style: string;
+  shape: string;
+  status: 'running' | 'complete' | 'failed' | 'cancelled';
+  /** ComfyUI's own step counter, in the Server's words. */
+  progress: { state?: string | null; stage?: string | null; percent?: number | null };
+  media_ref: string | null;
+  /** Where the finished picture was filed, e.g. "background of scene “The quay”". */
+  attached: string | null;
+  error: string | null;
+  error_code: string | null;
+  elapsed: number;
 }
 
 export interface StorySummary {
@@ -287,6 +310,26 @@ export const api = {
       `/api/v1/stories/${storyId}/checks`,
       { method: 'POST', body }
     ),
+
+  /** Ask for a picture. `subject` is where it lands when it finishes. */
+  generatePicture: (body: {
+    prompt: string;
+    style?: string;
+    shape?: string;
+    subject?: Record<string, number | string>;
+  }) =>
+    request<{ job: PictureJob }>('/api/v1/images/generate', {
+      method: 'POST',
+      body
+    }),
+
+  pictureJob: (id: string) =>
+    request<{ job: PictureJob }>(`/api/v1/images/jobs/${encodeURIComponent(id)}`),
+
+  cancelPictureJob: (id: string) =>
+    request<{ job: PictureJob }>(`/api/v1/images/jobs/${encodeURIComponent(id)}/cancel`, {
+      method: 'POST'
+    }),
 
   memories: (storyId: number, q?: string) =>
     request<{ memories: Memory[]; total: number; kinds: string[]; index: Record<string, unknown> }>(
