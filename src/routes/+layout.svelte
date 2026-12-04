@@ -18,6 +18,9 @@
 
   const nav = [
     { href: '/stories', label: 'Stories', icon: '✦' },
+    // Between your own stories and the cast: this is where other people's
+    // stories are, and where a story of yours goes to be seen.
+    { href: '/discover', label: 'Discover', icon: '◈' },
     { href: '/characters', label: 'Cast', icon: '❖' },
     { href: '/settings', label: 'Settings', icon: '⚙' }
   ];

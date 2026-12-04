@@ -78,6 +78,39 @@ export interface StorySummary {
   auto_art: boolean;
   /** Null on responses that did not compute it (a fresh save, a patch). */
   progress: StoryProgress | null;
+  /** On the shelf every other account can browse. Never by accident. */
+  published: boolean;
+  /** When it went up. Kept after a take-down: removed is not the same as never. */
+  published_at: string | null;
+}
+
+/** Whose telling this story branched from, or null if it is entirely yours. */
+export interface StoryOrigin {
+  story_id: number;
+  title: string;
+  creator: string;
+}
+
+/** A card on the shelf. The pages of a shared story stay with their author. */
+export interface DiscoverItem {
+  id: number;
+  title: string;
+  premise: string | null;
+  genre: string | null;
+  tags: string[];
+  cover_image: string | null;
+  creator: string;
+  turns: number;
+  published_at: string | null;
+  /** Yours, shown the same way a stranger sees it. */
+  mine: boolean;
+}
+
+export interface DiscoverList {
+  items: DiscoverItem[];
+  total: number;
+  /** Only the genres the shelf actually holds, biggest first. */
+  genres: { genre: string; count: number }[];
 }
 
 /** What Kai would draw for a story between turns, and why it would not. */
@@ -301,13 +334,40 @@ export const api = {
     }),
 
   story: (id: number) =>
-    request<{ story: StorySummary; turns: StoryTurn[] }>(`/api/v1/stories/${id}`),
+    request<{ story: StorySummary; turns: StoryTurn[]; origin: StoryOrigin | null }>(
+      `/api/v1/stories/${id}`
+    ),
 
   addTurn: (id: number, action: string | null) =>
     request<{ turn: StoryTurn }>(`/api/v1/stories/${id}/turns`, {
       method: 'POST',
       body: { action }
     }),
+
+  /** Put the card on the shelf. The answer says, in the Server's words, what shared. */
+  publishStory: (id: number) =>
+    request<StorySummary & { message: string }>(`/api/v1/stories/${id}/publish`, {
+      method: 'POST'
+    }),
+
+  unpublishStory: (id: number) =>
+    request<StorySummary & { message: string }>(`/api/v1/stories/${id}/publish`, {
+      method: 'DELETE'
+    }),
+
+  discover: (filters: { genre?: string; tag?: string; q?: string; sort?: string } = {}) => {
+    const params = new URLSearchParams();
+    for (const [key, value] of Object.entries(filters)) if (value) params.set(key, value);
+    const query = params.toString();
+    return request<DiscoverList>(`/api/v1/discover${query ? `?${query}` : ''}`);
+  },
+
+  /** Tap a tile: start your own telling of somebody's shared setup. */
+  startFromShared: (id: number) =>
+    request<{ story: StorySummary; opening: StoryTurn; credit: StoryOrigin }>(
+      `/api/v1/discover/${id}/play`,
+      { method: 'POST' }
+    ),
 
   archiveStory: (id: number) =>
     request<{ ok: boolean }>(`/api/v1/stories/${id}/archive`, { method: 'POST' }),

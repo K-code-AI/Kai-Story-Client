@@ -89,6 +89,9 @@
               <Picture ref={story.cover_image} name={story.title} alt={`${story.title} cover`} />
             {/if}
             <span class="story-title">{story.title}</span>
+            {#if story.published}
+              <span class="shared-flag" title="On the Discover shelf for everyone here">◈ shared</span>
+            {/if}
             {#if story.last_line}
               <span class="story-line">{story.last_line}</span>
             {/if}
@@ -171,12 +174,28 @@
     display: grid;
     gap: 4px;
     cursor: pointer;
+    /* The shared flag is pinned to the tile, so the tile has to be the thing
+       it is pinned to. */
+    position: relative;
   }
   .story-card:hover {
     border-color: var(--accent);
   }
   .story-title {
     font-weight: 600;
+  }
+  /* A tile that is out there should say so where the player looks at their own
+     stories, not only on the screen that shares it. */
+  .shared-flag {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    font-size: 0.62rem;
+    letter-spacing: 0.04em;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--bg) 72%, transparent);
+    color: var(--text-dim);
   }
   .story-line {
     color: var(--text-dim);

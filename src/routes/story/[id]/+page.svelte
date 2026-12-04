@@ -2,16 +2,19 @@
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
   import { onMount } from 'svelte';
-  import { api, ApiError, type StorySummary, type StoryTurn } from '#lib/api';
+  import { api, ApiError, type StoryOrigin, type StorySummary, type StoryTurn } from '#lib/api';
   import { authToken } from '#lib/config';
   import { socket, type KaiEvent } from '#lib/ws';
   import Memory from './Memory.svelte';
   import Roll from './Roll.svelte';
   import Art from './Art.svelte';
+  import Share from './Share.svelte';
 
   const connState = socket.state;
 
   let story = $state<StorySummary | null>(null);
+  // Whose telling this branched from, when the player started it from a tile.
+  let origin = $state<StoryOrigin | null>(null);
   let turns = $state<StoryTurn[]>([]);
   let streamText = $state(''); // live narrative being streamed
   let streamingTurnId = $state<number | null>(null);
@@ -51,7 +54,9 @@
   /** Re-read where we stand after a picture lands, leaving the transcript alone. */
   async function refreshWhereWeStand() {
     try {
-      story = (await api.story(storyId)).story;
+      const res = await api.story(storyId);
+      story = res.story;
+      origin = res.origin;
     } catch {
       /* the next turn's reload will say what is true */
     }
@@ -79,6 +84,7 @@
       const res = await api.story(storyId);
       story = res.story;
       turns = res.turns;
+      origin = res.origin;
       const last = turns[turns.length - 1];
       choices = last ? last.choices : [];
     } catch (e) {
@@ -191,8 +197,16 @@
   {#if loadError}
     <p class="error-text center">{loadError}</p>
   {:else}
+    {#if origin}
+      <p class="origin">
+        Started from “{origin.title}” by <strong>{origin.creator}</strong>
+      </p>
+    {/if}
     {#if where}
       <p class="where">{where}</p>
+    {/if}
+    {#if story}
+      <Share story={story} onchanged={refreshWhereWeStand} />
     {/if}
     {#if story}
       <Art
@@ -323,6 +337,14 @@
     font-size: 0.72rem;
     text-transform: uppercase;
     letter-spacing: 0.06em;
+    color: var(--text-dim);
+  }
+  /* Credit, not wayfinding: whose telling this branched from reads as a
+     sentence, not as a location stamp, and it sits above the place markers
+     because it explains the story rather than where it is. */
+  .origin {
+    margin: 0 0 6px;
+    font-size: 0.8rem;
     color: var(--text-dim);
   }
   .transcript {
