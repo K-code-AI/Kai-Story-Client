@@ -9,23 +9,28 @@
     type CharacterTile,
     type DiscoverItem,
     type DiscoverList,
-    type SharedCharacterCard
+    type SharedCharacterCard,
+    type SharedWorld,
+    type WorldShelf,
+    type WorldTile
   } from '#lib/api';
   import { authToken } from '#lib/config';
 
   /**
-   * Two shelves, one page. A story and a character are both things somebody
-   * chose to show, and the row of tiles looks the same from across the room —
-   * what differs is what a tap does: one starts a telling, the other copies a
-   * card into your library.
+   * Three shelves, one page. A story, a character and a setting are all things
+   * somebody chose to show, and the row of tiles looks the same from across the
+   * room — what differs is what a tap does: one starts a telling, the other two
+   * copy something into your library. A setting is the largest of the three, so
+   * its tile leads with how much lore is behind the name and its panel scrolls.
    */
-  let kind = $state<'stories' | 'characters'>('stories');
+  let kind = $state<'stories' | 'characters' | 'worlds'>('stories');
   let shelf = $state<DiscoverList>({ items: [], total: 0, genres: [] });
   let cast = $state<CharacterShelf>({ items: [], total: 0, tags: [] });
+  let places = $state<WorldShelf>({ items: [], total: 0, tags: [] });
   let genre = $state('');
   let tag = $state('');
   let q = $state('');
-  let sort = $state<'recent' | 'turns' | 'updated'>('recent');
+  let sort = $state<'recent' | 'turns' | 'updated' | 'entries'>('recent');
   let loading = $state(true);
   let error = $state('');
   /** The tile whose "start" is in flight, so a double tap is one story. */
@@ -35,6 +40,13 @@
   let card = $state<SharedCharacterCard | null>(null);
   let addedIds = $state<number[]>([]);
   let adding = $state<number | null>(null);
+  /** The same two moves on a setting, kept apart from a character's by name:
+   * an id 7 is a card and a world at once, and "in your library" would be a lie.
+   */
+  let readingWorld = $state<number | null>(null);
+  let setting = $state<SharedWorld | null>(null);
+  let addedWorldIds = $state<number[]>([]);
+  let addingWorld = $state<number | null>(null);
   /** What the Server said after the last card came in, in its words. */
   let notice = $state('');
 
@@ -46,16 +58,19 @@
     load();
   });
 
-  function switchTo(next: 'stories' | 'characters') {
+  function switchTo(next: 'stories' | 'characters' | 'worlds') {
     if (kind === next) return;
     kind = next;
-    // `turns` is a story sort. Leaving it set would ask the character shelf for
-    // a column it does not have and read back an error nobody could explain.
+    // `turns` is a story sort and `entries` a world one. Leaving either set
+    // would ask a shelf for a column it does not have and read back an error
+    // nobody could explain.
     sort = 'recent';
     genre = '';
     tag = '';
     reading = null;
     card = null;
+    readingWorld = null;
+    setting = null;
     load();
   }
 
@@ -69,8 +84,14 @@
           q: q.trim() || undefined,
           sort
         });
-      } else {
+      } else if (kind === 'characters') {
         cast = await api.discoverCharacters({
+          tag: tag || undefined,
+          q: q.trim() || undefined,
+          sort
+        });
+      } else {
+        places = await api.discoverWorlds({
           tag: tag || undefined,
           q: q.trim() || undefined,
           sort
@@ -89,6 +110,8 @@
     if (kind === 'stories') {
       genre = genre === name ? '' : name;
     } else {
+      // Characters and worlds are both tagged, so one line of code and one row
+      // of chips serve both.
       tag = tag === name ? '' : name;
     }
     load();
@@ -147,14 +170,55 @@
     }
   }
 
+  /** Open a setting to read the rules and the book before deciding. */
+  async function openSetting(item: WorldTile) {
+    error = '';
+    if (readingWorld === item.id) {
+      readingWorld = null;
+      setting = null;
+      return;
+    }
+    readingWorld = item.id;
+    setting = null;
+    try {
+      setting = await api.sharedWorld(item.id);
+      if (setting.added && !addedWorldIds.includes(item.id)) {
+        addedWorldIds = [...addedWorldIds, item.id];
+      }
+    } catch (e) {
+      error = e instanceof ApiError ? e.message : 'Could not reach Kai';
+      readingWorld = null;
+    }
+  }
+
+  async function adopt(item: WorldTile) {
+    if (addingWorld !== null) return;
+    addingWorld = item.id;
+    error = '';
+    try {
+      const res = await api.addSharedWorld(item.id);
+      addedWorldIds = [...addedWorldIds, item.id];
+      if (readingWorld === item.id && setting) setting = { ...setting, added: true };
+      notice = res.message;
+    } catch (e) {
+      error = e instanceof ApiError ? e.message : 'Could not reach Kai';
+    } finally {
+      addingWorld = null;
+    }
+  }
+
   function when(iso: string | null): string {
     if (!iso) return '';
     return new Date(iso).toLocaleDateString();
   }
 
-  const chips = $derived(kind === 'stories'
-    ? shelf.genres.map((g) => ({ name: g.genre, count: g.count }))
-    : cast.tags.map((t) => ({ name: t.tag, count: t.count })));
+  const chips = $derived(
+    kind === 'stories'
+      ? shelf.genres.map((g) => ({ name: g.genre, count: g.count }))
+      : kind === 'characters'
+        ? cast.tags.map((t) => ({ name: t.tag, count: t.count }))
+        : places.tags.map((t) => ({ name: t.tag, count: t.count }))
+  );
   const picked = $derived(kind === 'stories' ? genre : tag);
 </script>
 
@@ -172,6 +236,9 @@
       >
         Characters
       </button>
+      <button class="tab" class:on={kind === 'worlds'} onclick={() => switchTo('worlds')}>
+        Worlds
+      </button>
     </div>
   </header>
 
@@ -180,10 +247,16 @@
       Stories people on this server chose to share. What is shared is the card — the
       title, the premise, the genre, the cover — and starting one writes a telling of
       your own.
-    {:else}
+    {:else if kind === 'characters'}
       Characters people on this server chose to share. A character is a card, so the
       card comes whole; adding one copies her into your library, where you can edit
       her and she stays yours even if the card comes down.
+    {:else}
+      Settings people on this server chose to share. A world has no pages, so the
+      whole thing comes — the rules, the level of tech and magic, and every lore
+      entry with the words that bring it up. Adding one copies the book into your
+      library, where the entries are yours to rewrite and they stay after the
+      original comes down.
     {/if}
   </p>
 
@@ -191,9 +264,17 @@
     <input
       class="search"
       type="search"
-      placeholder={kind === 'stories' ? 'Search titles and premises' : 'Search names and lines'}
+      placeholder={kind === 'stories'
+        ? 'Search titles and premises'
+        : kind === 'characters'
+          ? 'Search names and lines'
+          : 'Search names and descriptions'}
       bind:value={q}
-      aria-label={kind === 'stories' ? 'Search shared stories' : 'Search shared characters'}
+      aria-label={kind === 'stories'
+        ? 'Search shared stories'
+        : kind === 'characters'
+          ? 'Search shared characters'
+          : 'Search shared worlds'}
     />
     <button class="go" type="submit">Search</button>
     <div class="spacer"></div>
@@ -201,8 +282,10 @@
       <option value="recent">Newest shared</option>
       {#if kind === 'stories'}
         <option value="turns">Deepest</option>
-      {:else}
+      {:else if kind === 'characters'}
         <option value="updated">Recently edited</option>
+      {:else}
+        <option value="entries">Most lore</option>
       {/if}
     </select>
   </form>
@@ -270,7 +353,7 @@
         {/each}
       </ul>
     {/if}
-  {:else}
+  {:else if kind === 'characters'}
     {#if cast.items.length === 0}
       <div class="empty">
         <div class="empty-icon">❖</div>
@@ -352,6 +435,103 @@
                       : addedIds.includes(item.id)
                         ? 'In your cast'
                         : 'Add to my cast'}
+                  </button>
+                {/if}
+              </div>
+            </article>
+          </li>
+        {/each}
+      </ul>
+    {/if}
+  {:else}
+    {#if places.items.length === 0}
+      <div class="empty">
+        <div class="empty-icon">✦</div>
+        <p class="dim">
+          {q || tag
+            ? 'No shared setting matches that.'
+            : 'Nobody has shared a setting yet. Open one of yours and press Share.'}
+        </p>
+      </div>
+    {:else}
+      <ul>
+        {#each places.items as item (item.id)}
+          <li>
+            <article class="tile">
+              <div class="cover">
+                <span class="letter" aria-hidden="true">{item.name.slice(0, 1)}</span>
+              </div>
+              <h2>{item.name}</h2>
+              <p class="by">
+                {item.creator}
+                {#if item.mine}<em>yours</em>{/if}
+                <!-- The size of the book is the one number worth a tile: it tells
+                     a three-line place from somebody's campaign before you commit
+                     an evening to it. -->
+                · {item.entries} {item.entries === 1 ? 'lore entry' : 'lore entries'}
+                {#if item.published_at}· {when(item.published_at)}{/if}
+              </p>
+              {#if item.summary}
+                <p class="premise">{item.summary}</p>
+              {/if}
+              {#if item.tags.length}
+                <p class="tags">{item.tags.join(' · ')}</p>
+              {/if}
+
+              {#if readingWorld === item.id}
+                {#if setting}
+                  <div class="card">
+                    {#if setting.rules}
+                      <p><span class="label">Rules</span>{setting.rules}</p>
+                    {/if}
+                    {#if setting.tech_level || setting.magic_level}
+                      <p class="tags">
+                        {[setting.tech_level, setting.magic_level]
+                          .filter((x) => x)
+                          .join(' · ')}
+                      </p>
+                    {/if}
+                    {#if setting.entries.length}
+                      <ul class="entries">
+                        {#each setting.entries as entry, i (i)}
+                          <li>
+                            <span class="title">{entry.title}</span>
+                            {#if entry.keys.length}
+                              <span class="keys">{entry.keys.join(', ')}</span>
+                            {/if}
+                            {#if !entry.enabled}<span class="off">switched off</span>{/if}
+                            {#if entry.constant}<span class="off">always</span>{/if}
+                          </li>
+                        {/each}
+                      </ul>
+                    {:else}
+                      <p class="dim small">No lore entries — rules only.</p>
+                    {/if}
+                  </div>
+                {:else}
+                  <p class="dim small">Reading the setting…</p>
+                {/if}
+              {/if}
+
+              <div class="row">
+                <button class="start ghost" onclick={() => openSetting(item)}>
+                  {readingWorld === item.id ? 'Close the setting' : 'Read the setting'}
+                </button>
+                {#if item.mine}
+                  <button class="start" onclick={() => goto(`/worlds/${item.id}`)}>
+                    Open yours
+                  </button>
+                {:else}
+                  <button
+                    class="start"
+                    onclick={() => adopt(item)}
+                    disabled={addingWorld !== null || addedWorldIds.includes(item.id)}
+                  >
+                    {addingWorld === item.id
+                      ? 'Adding…'
+                      : addedWorldIds.includes(item.id)
+                        ? 'In your library'
+                        : 'Add to my library'}
                   </button>
                 {/if}
               </div>
@@ -577,6 +757,43 @@
   }
   .small {
     font-size: 0.75rem;
+  }
+  .entries {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    /* Somebody's book can be three hundred entries. The panel shows the shape of
+       it and scrolls; the whole text arrives the moment you add it. */
+    max-height: 200px;
+    overflow: auto;
+    border-top: 1px solid var(--border);
+    padding-top: 6px;
+  }
+  .entries li {
+    font-size: 0.76rem;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: baseline;
+  }
+  .entries .title {
+    font-weight: 600;
+  }
+  .entries .keys {
+    color: var(--text-dim);
+    font-size: 0.7rem;
+  }
+  .entries .off {
+    font-size: 0.66rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--warn);
+  }
+  .entries .off + .off {
+    color: var(--text-dim);
   }
   .empty {
     text-align: center;

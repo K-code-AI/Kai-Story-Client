@@ -488,6 +488,31 @@ export const api = {
 
   deleteWorld: (id: number) => request<{ ok: boolean }>(`/api/v1/worlds/${id}`, { method: 'DELETE' }),
 
+  /**
+   * Put a setting on the shelf. The answer carries the Server's own sentence
+   * about what left the house, because with a world that is a lorebook and its
+   * trigger words — not a thing to paraphrase from memory in a page.
+   */
+  publishWorld: (id: number) =>
+    request<World & { message: string }>(`/api/v1/worlds/${id}/publish`, { method: 'POST' }),
+
+  unpublishWorld: (id: number) =>
+    request<World & { message: string }>(`/api/v1/worlds/${id}/publish`, { method: 'DELETE' }),
+
+  discoverWorlds: (filters: { tag?: string; q?: string; sort?: string } = {}) => {
+    const params = new URLSearchParams();
+    for (const [key, value] of Object.entries(filters)) if (value) params.set(key, value);
+    const query = params.toString();
+    return request<WorldShelf>(`/api/v1/discover/worlds${query ? `?${query}` : ''}`);
+  },
+
+  /** The whole setting — rules, level, every lore entry — before you add it. */
+  sharedWorld: (id: number) => request<SharedWorld>(`/api/v1/discover/worlds/${id}`),
+
+  /** Copy a shared setting, book and all, into your own library. */
+  addSharedWorld: (id: number) =>
+    request<AddedWorld>(`/api/v1/discover/worlds/${id}/add`, { method: 'POST' }),
+
   addLore: (worldId: number, body: LoreIn) =>
     request<LoreEntry>(`/api/v1/worlds/${worldId}/lore`, { method: 'POST', body }),
 
@@ -609,11 +634,67 @@ export interface World {
   tech_level: string | null;
   magic_level: string | null;
   tags: string[];
+  /** Out on the shelf right now. Same reason as a shared card. */
+  published: boolean;
+  published_at: string | null;
+  /** Whose setting this one was copied from, on the detail answer only. */
+  origin?: WorldOrigin | null;
   created_at: string;
   updated_at: string;
   lore: LoreEntry[];
   /** On a list, where the entries themselves are not sent. */
   lore_count?: number;
+}
+
+/** Whose setting this one was copied from, on the detail answer only. */
+export interface WorldOrigin {
+  world_id: number;
+  name: string;
+  creator: string | null;
+}
+
+/** One tile on the world shelf: a name, a line, and how much lore is behind it. */
+export interface WorldTile {
+  id: number;
+  name: string;
+  summary: string | null;
+  tags: string[];
+  creator: string;
+  /** Entries in the book. The number that tells a stub from a campaign. */
+  entries: number;
+  published_at: string | null;
+  mine: boolean;
+}
+
+export interface WorldShelf {
+  items: WorldTile[];
+  total: number;
+  tags: { tag: string; count: number }[];
+}
+
+/**
+ * A shared setting as a stranger reads it. The entries carry no ids of their
+ * own — they point into the author's library, and what you can edit is the copy
+ * you are about to be given — and nothing about the file they came from.
+ */
+export interface SharedWorld {
+  id: number;
+  name: string;
+  description: string | null;
+  rules: string | null;
+  tech_level: string | null;
+  magic_level: string | null;
+  tags: string[];
+  entries: Omit<LoreEntry, 'id' | 'unmodelled'>[];
+  creator: string | null;
+  added: boolean;
+}
+
+export interface AddedWorld {
+  world: World;
+  already: boolean;
+  credit: WorldOrigin;
+  message: string;
 }
 
 export interface WorldIn {

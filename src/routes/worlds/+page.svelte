@@ -255,7 +255,10 @@
       {#each worlds as w (w.id)}
         <li>
           <button class="world-card" onclick={() => goto(`/worlds/${w.id}`)}>
-            <span class="w-name">{w.name}</span>
+            <span class="w-name"
+              >{w.name}{#if w.published}<span class="mark" title="On the shared shelf"> ◈</span
+                >{/if}</span
+            >
             {#if w.description}
               <span class="w-line">{w.description}</span>
             {/if}
@@ -403,6 +406,11 @@
   }
   .world-card:hover {
     border-color: var(--accent);
+  }
+    /* Same glyph as a shared card: one mark, one meaning across the library. */
+  .mark {
+    color: var(--accent);
+    font-size: 0.72rem;
   }
   .w-name {
     font-weight: 600;

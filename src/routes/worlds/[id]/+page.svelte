@@ -50,6 +50,9 @@
   let open = $state(false);
   let draft = $state<Draft>(blankDraft());
 
+  let sharing = $state(false);
+  let shareNote = $state('');
+
   let pending = $state<LoreImportPreview | null>(null);
   let picker = $state<HTMLInputElement | undefined>(undefined);
   /** A second click is what deletes; the first only arms the button. */
@@ -101,6 +104,27 @@
       error = e instanceof ApiError ? e.message : 'Could not save this world';
     } finally {
       busy = false;
+    }
+  }
+
+  async function toggleShare() {
+    if (!world) return;
+    sharing = true;
+    shareNote = '';
+    error = '';
+    try {
+      const res = world.published
+        ? await api.unpublishWorld(world.id)
+        : await api.publishWorld(world.id);
+      // The Server names what a world gives up — the lore book and its trigger
+      // words included — so this page quotes it instead of paraphrasing.
+      shareNote = res.message;
+      world = { ...world, published: res.published, published_at: res.published_at };
+    } catch (e) {
+      shareNote = '';
+      error = e instanceof ApiError ? e.message : 'Could not reach Kai';
+    } finally {
+      sharing = false;
     }
   }
 
@@ -281,6 +305,12 @@
           {#if world.tech_level}· {world.tech_level}{/if}
           {#if world.magic_level}· {world.magic_level}{/if}
         </p>
+        {#if world.origin}
+          <p class="dim small">
+            Added from {world.origin.creator ?? 'a shared setting'} — “{world.origin.name}”. This
+            copy and every entry in it is yours to change, and stays if that one comes down.
+          </p>
+        {/if}
       </div>
       <div class="spacer"></div>
       <button class="ghost" disabled={busy} onclick={() => picker?.click()}>Import lorebook</button>
@@ -289,6 +319,25 @@
       </button>
       <input bind:this={picker} type="file" accept=".json,application/json" hidden onchange={onPick} />
     </header>
+
+    <div class="share">
+      <button class="ghost" disabled={sharing || busy} onclick={toggleShare}>
+        {sharing ? '…' : world.published ? 'Take it off the shelf' : 'Share this world'}
+      </button>
+      {#if shareNote}
+        <span class="dim small">{shareNote}</span>
+      {:else if world.published}
+        <span class="dim small">
+          Out since
+          {world.published_at ? new Date(world.published_at).toLocaleDateString() : 'somewhen'}
+        </span>
+      {:else}
+        <span class="dim small">
+          The rules and all {world.lore.length} entries go whole, with your name on them — the
+          words that bring each one up included.
+        </span>
+      {/if}
+    </div>
 
     {#if editingSetting}
       <form
@@ -499,6 +548,12 @@
     font-family: var(--font-story);
     border-left: 2px solid var(--border);
     padding-left: 10px;
+  }
+  .share {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 14px;
   }
   .panel {
     background: var(--bg-raised);
