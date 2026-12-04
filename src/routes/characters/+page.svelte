@@ -101,6 +101,7 @@
     <button class="new" disabled={busy} onclick={() => picker.click()}>
       {busy ? 'Reading…' : '+ Import card'}
     </button>
+    <a class="ghost folder" href="/import">Whole folder</a>
     <input bind:this={picker} type="file" accept=".png,.json,image/png" hidden onchange={onPick} />
   </header>
 
@@ -220,6 +221,14 @@
     font-size: 0.9rem;
     cursor: pointer;
   }
+  /* A folder of ninety things is a different job from one file, so the page for
+     it is one link away from both libraries rather than somewhere to hunt for. */
+  a.ghost {
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+  }
+
   .preview {
     background: var(--bg-raised);
     border: 1px solid var(--accent);

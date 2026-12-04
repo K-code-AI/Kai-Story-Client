@@ -134,6 +134,7 @@
       {busy ? 'Reading…' : '+ Import lorebook'}
     </button>
     <button class="ghost" disabled={busy} onclick={() => (making = !making)}>+ New</button>
+    <a class="ghost folder" href="/import">Whole folder</a>
     <input bind:this={picker} type="file" accept=".json,application/json" hidden onchange={onPick} />
   </header>
 
@@ -305,6 +306,14 @@
     font-size: 0.9rem;
     cursor: pointer;
   }
+  /* A folder of ninety things is a different job from one file, so the page for
+     it is one link away from both libraries rather than somewhere to hunt for. */
+  a.ghost {
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+  }
+
   .maker,
   .preview {
     background: var(--bg-raised);

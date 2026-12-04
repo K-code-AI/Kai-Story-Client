@@ -251,6 +251,53 @@ export interface ImportPreview {
   preview: CardPreview;
 }
 
+/**
+ * One importable thing inside a folder. A card that carries its lorebook is one
+ * row and two parts, which is why `duplicates` is a list: the card can be one you
+ * already own while the book inside it is one you have never seen.
+ */
+export interface ArchiveRow {
+  path: string;
+  name: string;
+  kind: 'character' | 'world' | 'character + world';
+  size: number;
+  spec?: string;
+  entries?: number;
+  constants?: number;
+  keyed?: number;
+  disabled?: number;
+  notes?: string[];
+  duplicates: { kind: 'character' | 'world'; id?: number; name: string; where: string }[];
+  already_here: boolean;
+}
+
+export interface ArchivePreview {
+  token: string;
+  expires_in: number;
+  archive: string | null;
+  counts: {
+    characters: number;
+    worlds: number;
+    lore_entries: number;
+    already_here: number;
+    passed_over: number;
+  };
+  items: ArchiveRow[];
+  skipped: { path: string; reason: string }[];
+  skipped_total: number;
+}
+
+export interface ArchiveImportResult {
+  characters: number;
+  worlds: number;
+  lore_entries: number;
+  already_there: number;
+  passed_over: number;
+  created: { name: string; kind: string; id: number; entries?: number; carried_by?: string }[];
+  created_total: number;
+  message: string;
+}
+
 export type ExportFormat = 'png-card-v3' | 'png-card-v2' | 'json';
 
 /** The story's own numbers, copied from the character once and then its own. */
@@ -534,6 +581,24 @@ export const api = {
     request<ImportedWorld>('/api/v1/worlds/import/confirm', {
       method: 'POST',
       body: { token, world_id, force }
+    }),
+
+  /**
+   * Read a whole folder — somebody's `characters/` and `worlds/` in one zip — and
+   * ask what is in it. Nothing is written until `confirmArchiveImport`, and what
+   * comes back is a manifest rather than one preview, because a folder is not one
+   * file and the reason a file was left out is the part a person needs.
+   */
+  importArchive: (file_b64: string, filename: string) =>
+    request<ArchivePreview>('/api/v1/migration/import', {
+      method: 'POST',
+      body: { file_b64, filename }
+    }),
+
+  confirmArchiveImport: (token: string, force = false) =>
+    request<ArchiveImportResult>('/api/v1/migration/import/confirm', {
+      method: 'POST',
+      body: { token, force }
     }),
 
   /** The authoritative document, plus the exact text the GM is shown. */
