@@ -39,24 +39,6 @@ export interface StoryProgress {
   turns: number;
 }
 
-/** What the image engine answered — or why it did not. */
-export interface ImageEngine {
-  url: string;
-  connected: boolean;
-  version: string | null;
-  nodes: number | null;
-  /** Names the loader node can see. Empty means nothing can be drawn yet. */
-  checkpoints: string[];
-  devices: {
-    name: string;
-    type: string | null;
-    vram_total: number | null;
-    vram_free: number | null;
-  }[];
-  error: string | null;
-  error_code: string | null;
-}
-
 /** One render, from the ask to the picture. */
 export interface PictureJob {
   id: string;
@@ -351,33 +333,6 @@ export const api = {
     request<{ job: PictureJob }>(`/api/v1/images/jobs/${encodeURIComponent(id)}/cancel`, {
       method: 'POST'
     }),
-
-  pictureJobs: () => request<{ jobs: PictureJob[] }>('/api/v1/images/jobs'),
-
-  /** Which engine this Kai draws with, or the plain reason it is not there. */
-  imageEngine: () => request<ImageEngine>('/api/v1/images/engine'),
-
-  /** Point Kai at a ComfyUI. The reply is the attempt, not an acknowledgement. */
-  setImageEngine: (base_url: string) =>
-    request<ImageEngine>('/api/v1/images/engine', { method: 'PUT', body: { base_url } }),
-
-  /** Re-ask, ignoring the cached node list. */
-  testImageEngine: () => request<ImageEngine>('/api/v1/images/engine/test', { method: 'POST' }),
-
-  imagePresets: () =>
-    request<{
-      styles: { id: string; label: string }[];
-      shapes: { id: string; width: number; height: number }[];
-      checkpoints: string[];
-      defaults: { style: string; shape: string; steps: number; cfg: number };
-    }>('/api/v1/images/presets'),
-
-  /** Would this graph run here? Answered before anything is queued. */
-  validateWorkflow: (workflow: unknown) =>
-    request<{ nodes: number; missing: string[]; usable: boolean }>(
-      '/api/v1/images/workflow/validate',
-      { method: 'POST', body: { workflow } }
-    ),
 
   memories: (storyId: number, q?: string) =>
     request<{ memories: Memory[]; total: number; kinds: string[]; index: Record<string, unknown> }>(

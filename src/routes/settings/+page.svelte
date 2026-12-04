@@ -3,7 +3,6 @@
   import { api, forgetPictures } from '#lib/api';
   import { authToken, clearSession, currentUser, serverUrl } from '#lib/config';
   import { socket } from '#lib/ws';
-  import Images from './Images.svelte';
 
   let server = $serverUrl ?? '';
 
@@ -43,8 +42,6 @@
       systems (M2/M5).
     </p>
   </section>
-
-  <Images />
 </div>
 
 <style>
