@@ -22,6 +22,9 @@
     // stories are, and where a story of yours goes to be seen.
     { href: '/discover', label: 'Discover', icon: '◈' },
     { href: '/characters', label: 'Cast', icon: '❖' },
+    // A world is the thing a story stands on, and the one library a player is
+    // most likely to arrive with already written.
+    { href: '/worlds', label: 'Worlds', icon: '◍' },
     { href: '/settings', label: 'Settings', icon: '⚙' }
   ];
 

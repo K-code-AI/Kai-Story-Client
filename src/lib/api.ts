@@ -392,6 +392,41 @@ export const api = {
   deleteCharacter: (id: number) =>
     request<{ ok: boolean }>(`/api/v1/characters/${id}`, { method: 'DELETE' }),
 
+  worlds: () => request<{ worlds: World[] }>('/api/v1/worlds'),
+
+  world: (id: number) => request<World>(`/api/v1/worlds/${id}`),
+
+  createWorld: (body: WorldIn) =>
+    request<World>('/api/v1/worlds', { method: 'POST', body }),
+
+  updateWorld: (id: number, body: WorldIn) =>
+    request<World>(`/api/v1/worlds/${id}`, { method: 'PUT', body }),
+
+  deleteWorld: (id: number) => request<{ ok: boolean }>(`/api/v1/worlds/${id}`, { method: 'DELETE' }),
+
+  addLore: (worldId: number, body: LoreIn) =>
+    request<LoreEntry>(`/api/v1/worlds/${worldId}/lore`, { method: 'POST', body }),
+
+  /** A whole entry, not a patch: send the fields you want it to have. */
+  updateLore: (worldId: number, entryId: number, body: LoreIn) =>
+    request<LoreEntry>(`/api/v1/worlds/${worldId}/lore/${entryId}`, { method: 'PUT', body }),
+
+  deleteLore: (worldId: number, entryId: number) =>
+    request<{ ok: boolean }>(`/api/v1/worlds/${worldId}/lore/${entryId}`, { method: 'DELETE' }),
+
+  /** Read a World Info file and ask what is in it. Nothing is written until confirm. */
+  importLorebook: (file_b64: string, filename: string) =>
+    request<LoreImportPreview>('/api/v1/worlds/import', {
+      method: 'POST',
+      body: { file_b64, filename }
+    }),
+
+  confirmLoreImport: (token: string, world_id: number | null = null, force = false) =>
+    request<ImportedWorld>('/api/v1/worlds/import/confirm', {
+      method: 'POST',
+      body: { token, world_id, force }
+    }),
+
   /** The authoritative document, plus the exact text the GM is shown. */
   state: (storyId: number) => request<StoryStateDoc>(`/api/v1/stories/${storyId}/state`),
 
@@ -462,6 +497,94 @@ export const api = {
 };
 
 /** Reads a picked file into the base64 the import endpoint wants. */
+/** One entry in a setting: what Kai is told about a place, a name, a rule. */
+export interface LoreEntry {
+  id: number;
+  title: string;
+  content: string;
+  tags: string[];
+  pinned: boolean;
+  /** The words that put this entry in front of Kai. Empty means background. */
+  keys: string[];
+  constant: boolean;
+  enabled: boolean;
+  sort_order: number;
+  /** Kept exactly as an imported book wrote it; Kai does not act on it. */
+  position: string | null;
+  depth: number | null;
+  /** Field names the file carried that Kai records but does not honour. */
+  unmodelled: string[];
+}
+
+/** A reusable setting, and the lore that travels with it. */
+export interface World {
+  id: number;
+  name: string;
+  description: string | null;
+  rules: string | null;
+  tech_level: string | null;
+  magic_level: string | null;
+  tags: string[];
+  created_at: string;
+  updated_at: string;
+  lore: LoreEntry[];
+  /** On a list, where the entries themselves are not sent. */
+  lore_count?: number;
+}
+
+export interface WorldIn {
+  name: string;
+  description?: string | null;
+  rules?: string | null;
+  tech_level?: string | null;
+  magic_level?: string | null;
+  tags?: string[];
+}
+
+export interface LoreIn {
+  title: string;
+  content: string;
+  tags?: string[];
+  pinned?: boolean;
+  keys?: string[];
+  constant?: boolean;
+  enabled?: boolean;
+  sort_order?: number;
+}
+
+/** What POST /worlds/import says a lorebook holds, before anybody agrees to it. */
+export interface LoreImportPreview {
+  token: string;
+  expires_in: number;
+  is_duplicate: boolean;
+  duplicate_of: { id: number; name: string } | null;
+  preview: {
+    origin: string;
+    name: string;
+    description: string | null;
+    tags: string[];
+    entries: number;
+    constants: number;
+    keyed: number;
+    disabled: number;
+    scan_depth: number | null;
+    token_budget: number | null;
+    sample: { title: string; keys: string[]; constant: boolean; enabled: boolean; characters: number }[];
+    unacted: string[];
+    warnings: string[];
+  };
+}
+
+export type ImportedWorld = World & {
+  imported: {
+    entries: number;
+    already_there: number;
+    origin: string;
+    unacted: string[];
+    warnings: string[];
+  };
+};
+
 export async function fileToBase64(file: File): Promise<string> {
   const bytes = new Uint8Array(await file.arrayBuffer());
   let binary = '';
