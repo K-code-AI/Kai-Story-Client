@@ -1,16 +1,22 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { api, ApiError, type PictureJob } from '#lib/api';
+  import { api, ApiError, type AutoPlan, type PictureJob } from '#lib/api';
   import { socket, type KaiEvent } from '#lib/ws';
   import Picture from '#lib/Picture.svelte';
 
-  /** The scene's picture, and the ask that fills it.
+  /** The scene's picture, and the asks that fill it.
    *
    * One slot, one row: the Server files a finished render on the scene named in
    * the subject, so this page asks for *this* beat's background and then shows
    * it without the player going looking for it in a job list. The numbers while
    * it draws are ComfyUI's own step count, forwarded — a spinner that lies
    * about progress is worse than one that says "waiting".
+   *
+   * Kai also draws on its own when a turn ends, and that render is adopted here
+   * exactly like an asked-for one: same numbers, same Stop button. Who thought
+   * of the picture is a caption; the job is the same job. When the slot stays
+   * empty the page says why, in the Server's sentence, rather than leaving the
+   * player to guess whether anything was supposed to happen.
    *
    * Between beats there is nothing to file a picture on, and the button says so
    * instead of starting an ask the Server would refuse.
@@ -23,20 +29,61 @@
     ref?: string | null;
     /** Scene title or place, used for the caption and the starting prompt. */
     caption?: string;
+    /** Whether this story lets Kai draw between turns. */
+    autoArt?: boolean;
     /** Called when a picture lands, so the page re-reads the story. */
     onfiled?: () => void;
   }
 
-  let { storyId, sceneId = null, ref = null, caption = '', onfiled }: Props = $props();
+  let { storyId, sceneId = null, ref = null, caption = '', autoArt = true, onfiled }: Props =
+    $props();
 
   let job = $state<PictureJob | null>(null);
+  /** True when the render this slot is following was Kai's idea. */
+  let byKai = $state(false);
   let asking = $state(false);
   let prompt = $state('');
   let note = $state('');
+  let plan = $state<AutoPlan | null>(null);
+  /** Held only until the Server's answer agrees with it; the story stays the truth. */
+  let autoOverride = $state<boolean | null>(null);
+  const autoOn = $derived(autoOverride ?? autoArt);
 
   const drawing = $derived(job !== null && job.status === 'running');
   const percent = $derived(job?.progress?.percent ?? null);
   const stage = $derived(job?.progress?.stage || job?.progress?.state || '');
+  /** Why an empty slot is empty, once the Server has been asked. */
+  const why = $derived(
+    ref === null && plan !== null && !plan.will_draw && sceneId !== null ? plan.message : null
+  );
+
+  /** Does this job belong to the beat on screen? Kai's between-turn renders do. */
+  function ownsThisScene(p: Partial<PictureJob>): boolean {
+    const s = p.subject as Record<string, number | string> | undefined;
+    return s?.slot === 'scene' && Number(s?.scene_id) === sceneId;
+  }
+
+  /** Ask why the slot is empty. Never loud: an engine that is off is an evening. */
+  async function loadPlan() {
+    try {
+      plan = await api.autoPlan(storyId);
+    } catch {
+      plan = null;
+    }
+  }
+
+  async function saveAuto(next: boolean) {
+    autoOverride = next;
+    note = '';
+    try {
+      await api.setAutoArt(storyId, next);
+      await loadPlan();
+    } catch (e) {
+      // Back to what the Server says, rather than a tick the story does not hold.
+      autoOverride = null;
+      note = e instanceof ApiError ? e.message : 'Kai did not take the switch.';
+    }
+  }
 
   function openAsk() {
     note = '';
@@ -60,6 +107,7 @@
         subject: { slot: 'scene', story_id: storyId, scene_id: sceneId }
       });
       job = res.job;
+      byKai = false;
       asking = false;
     } catch (e) {
       // The Server answers in a sentence meant for a person — no engine
@@ -110,12 +158,31 @@
     return () => clearInterval(timer);
   });
 
+  // A new beat is a new slot: whatever this component was following belongs to
+  // the scene that closed, and the empty frame deserves a fresh reason.
+  $effect(() => {
+    void sceneId;
+    job = null;
+    byKai = false;
+    if (ref === null) void loadPlan();
+    else plan = null;
+  });
+
   onMount(() => {
     const offs = [
       socket.on('job.progress', (ev: KaiEvent) => {
-        const p = ev.payload as { job?: string };
-        if (job === null || p.job !== job.id) return;
-        settle(ev.payload as unknown as PictureJob);
+        const p = ev.payload as Partial<PictureJob> & { job?: string };
+        if (job !== null && p.job === job.id) {
+          settle(ev.payload as unknown as PictureJob);
+          return;
+        }
+        // A render Kai started between turns belongs to this slot like one the
+        // player asked for. Adopting it is what puts honest numbers on a
+        // picture nobody pressed a button for.
+        if (job === null && p.status === 'running' && ownsThisScene(p)) {
+          byKai = true;
+          job = ev.payload as unknown as PictureJob;
+        }
       }),
       socket.on('art.attach', (ev: KaiEvent) => {
         const p = ev.payload as { story_id?: number };
@@ -133,7 +200,11 @@
       <Picture {ref} alt={caption || 'the scene'} />
       {#if drawing}
         <div class="again">
-          <span>{percent === null ? 'drawing a new one' : `${Math.round(percent)}%`}</span>
+          <span>
+            {percent === null
+              ? (byKai ? 'Kai is drawing a new one' : 'drawing a new one')
+              : `${Math.round(percent)}%`}
+          </span>
           {#if stage}<span class="stage">{stage}</span>{/if}
         </div>
       {/if}
@@ -141,13 +212,17 @@
   {:else if drawing}
     <div class="blank">
       <span class="big">{percent === null ? 'drawing…' : `${Math.round(percent)}%`}</span>
+      <span class="stage">{byKai ? 'Kai is drawing this scene' : 'this scene'}</span>
       {#if stage}<span class="stage">{stage}</span>{/if}
       <div class="track"><span style="width: {Math.max(2, percent ?? 0)}%"></span></div>
       <button class="stop" onclick={cancel}>Stop</button>
     </div>
   {:else}
     <div class="blank">
-      <span class="hint">{sceneId === null ? 'between scenes' : 'no picture for this scene yet'}</span>
+      <span class="hint">
+        {sceneId === null ? 'between scenes' : 'no picture for this scene yet'}
+      </span>
+      {#if why}<span class="stage">{why}</span>{/if}
     </div>
   {/if}
 
@@ -174,6 +249,14 @@
       <button class="draw" disabled={sceneId === null} onclick={openAsk}>
         {ref ? 'Draw it again' : 'Draw this scene'}
       </button>
+      <label class="auto" title="Kai draws the scene on screen once a turn is finished">
+        <input
+          type="checkbox"
+          checked={autoOn}
+          onchange={(e) => void saveAuto((e.target as HTMLInputElement).checked)}
+        />
+        draw new scenes by themselves
+      </label>
       {#if sceneId === null}
         <span class="dim tiny">a picture needs an open scene</span>
       {/if}
@@ -292,6 +375,17 @@
     color: var(--text-dim);
     font-size: 0.8rem;
     cursor: pointer;
+  }
+  .auto {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    color: var(--text-dim);
+    font-size: 0.74rem;
+    cursor: pointer;
+  }
+  .auto input {
+    accent-color: var(--accent);
   }
   .note {
     margin: 0;

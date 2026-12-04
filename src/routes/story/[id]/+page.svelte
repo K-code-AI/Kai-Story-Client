@@ -181,6 +181,7 @@
         sceneId={sceneId}
         ref={sceneRef}
         caption={artCaption}
+        autoArt={story.auto_art}
         onfiled={refreshWhereWeStand}
       />
     {/if}

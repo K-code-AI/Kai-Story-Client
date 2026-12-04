@@ -74,8 +74,26 @@ export interface StorySummary {
   tags: string[];
   /** A `data:` ref into the Server's storage; null until a cover exists. */
   cover_image: string | null;
+  /** Kai draws the scene on screen when a turn ends, unless this says otherwise. */
+  auto_art: boolean;
   /** Null on responses that did not compute it (a fresh save, a patch). */
   progress: StoryProgress | null;
+}
+
+/** What Kai would draw for a story between turns, and why it would not. */
+export interface AutoPlan {
+  story_id: number;
+  scene_id: number | null;
+  /** True when a turn ending right now would start a render. */
+  will_draw: boolean;
+  /** `would_draw` | `drawing` | `already_drawn` | `engine_offline` | `no_checkpoint` | ... */
+  reason: string;
+  /** Why the slot is empty, in the Server's own words. */
+  message: string | null;
+  /** The words Kai would send for this scene, if it would send any. */
+  prompt: string | null;
+  /** The job id for this slot, so a page can tell a render from a refusal. */
+  job: string | null;
 }
 
 export interface StoryList {
@@ -328,6 +346,18 @@ export const api = {
 
   pictureJob: (id: string) =>
     request<{ job: PictureJob }>(`/api/v1/images/jobs/${encodeURIComponent(id)}`),
+
+  /** What Kai would draw for this story between turns, and why it would not.
+   *
+   * Reading the decision is free and starts nothing, which is the point: an
+   * empty picture slot should come with a reason, not with a shrug.
+   */
+  autoPlan: (storyId: number) =>
+    request<AutoPlan>(`/api/v1/images/auto?story_id=${storyId}`),
+
+  /** Switch between-turn drawing for one story. */
+  setAutoArt: (storyId: number, auto_art: boolean) =>
+    request<StorySummary>(`/api/v1/stories/${storyId}`, { method: 'PATCH', body: { auto_art } }),
 
   cancelPictureJob: (id: string) =>
     request<{ job: PictureJob }>(`/api/v1/images/jobs/${encodeURIComponent(id)}/cancel`, {
