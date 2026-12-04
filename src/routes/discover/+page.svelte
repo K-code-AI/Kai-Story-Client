@@ -2,17 +2,39 @@
   import { goto } from '$app/navigation';
   import { onMount } from 'svelte';
   import Picture from '#lib/Picture.svelte';
-  import { api, ApiError, type DiscoverItem, type DiscoverList } from '#lib/api';
+  import {
+    api,
+    ApiError,
+    type CharacterShelf,
+    type CharacterTile,
+    type DiscoverItem,
+    type DiscoverList,
+    type SharedCharacterCard
+  } from '#lib/api';
   import { authToken } from '#lib/config';
 
+  /**
+   * Two shelves, one page. A story and a character are both things somebody
+   * chose to show, and the row of tiles looks the same from across the room —
+   * what differs is what a tap does: one starts a telling, the other copies a
+   * card into your library.
+   */
+  let kind = $state<'stories' | 'characters'>('stories');
   let shelf = $state<DiscoverList>({ items: [], total: 0, genres: [] });
+  let cast = $state<CharacterShelf>({ items: [], total: 0, tags: [] });
   let genre = $state('');
+  let tag = $state('');
   let q = $state('');
-  let sort = $state<'recent' | 'turns'>('recent');
+  let sort = $state<'recent' | 'turns' | 'updated'>('recent');
   let loading = $state(true);
   let error = $state('');
   /** The tile whose "start" is in flight, so a double tap is one story. */
   let starting = $state<number | null>(null);
+  /** The character tile opened to read its card, and the ones already added. */
+  let reading = $state<number | null>(null);
+  let card = $state<SharedCharacterCard | null>(null);
+  let addedIds = $state<number[]>([]);
+  let adding = $state<number | null>(null);
 
   onMount(() => {
     if (!$authToken) {
@@ -22,15 +44,36 @@
     load();
   });
 
+  function switchTo(next: 'stories' | 'characters') {
+    if (kind === next) return;
+    kind = next;
+    // `turns` is a story sort. Leaving it set would ask the character shelf for
+    // a column it does not have and read back an error nobody could explain.
+    sort = 'recent';
+    genre = '';
+    tag = '';
+    reading = null;
+    card = null;
+    load();
+  }
+
   async function load() {
     loading = true;
     error = '';
     try {
-      shelf = await api.discover({
-        genre: genre || undefined,
-        q: q.trim() || undefined,
-        sort
-      });
+      if (kind === 'stories') {
+        shelf = await api.discover({
+          genre: genre || undefined,
+          q: q.trim() || undefined,
+          sort
+        });
+      } else {
+        cast = await api.discoverCharacters({
+          tag: tag || undefined,
+          q: q.trim() || undefined,
+          sort
+        });
+      }
     } catch (e) {
       error = e instanceof ApiError ? e.message : 'Could not reach Kai';
       if (e instanceof ApiError && e.status === 401) goto('/');
@@ -41,7 +84,11 @@
 
   /** A chip is a decision, not a keystroke: tapping it reads the shelf again. */
   function pick(name: string) {
-    genre = genre === name ? '' : name;
+    if (kind === 'stories') {
+      genre = genre === name ? '' : name;
+    } else {
+      tag = tag === name ? '' : name;
+    }
     load();
   }
 
@@ -63,45 +110,109 @@
     }
   }
 
+  /** Open a card to read before deciding. The tile is a line; this is the card. */
+  async function openCard(item: CharacterTile) {
+    error = '';
+    if (reading === item.id) {
+      reading = null;
+      card = null;
+      return;
+    }
+    reading = item.id;
+    card = null;
+    try {
+      card = await api.sharedCharacter(item.id);
+      if (card.added && !addedIds.includes(item.id)) addedIds = [...addedIds, item.id];
+    } catch (e) {
+      error = e instanceof ApiError ? e.message : 'Could not reach Kai';
+      reading = null;
+    }
+  }
+
+  async function invite(item: CharacterTile) {
+    if (adding !== null) return;
+    adding = item.id;
+    error = '';
+    try {
+      const res = await api.addSharedCharacter(item.id);
+      addedIds = [...addedIds, item.id];
+      if (reading === item.id && card) card = { ...card, added: true };
+      notice = res.message;
+    } catch (e) {
+      error = e instanceof ApiError ? e.message : 'Could not reach Kai';
+    } finally {
+      adding = null;
+    }
+  }
+
+  let notice = $state('');
+
   function when(iso: string | null): string {
     if (!iso) return '';
     return new Date(iso).toLocaleDateString();
   }
+
+  const chips = $derived(kind === 'stories'
+    ? shelf.genres.map((g) => ({ name: g.genre, count: g.count }))
+    : cast.tags.map((t) => ({ name: t.tag, count: t.count })));
+  const picked = $derived(kind === 'stories' ? genre : tag);
 </script>
 
 <div class="page">
   <header>
     <h1>Discover</h1>
+    <div class="tabs">
+      <button class="tab" class:on={kind === 'stories'} onclick={() => switchTo('stories')}>
+        Stories
+      </button>
+      <button
+        class="tab"
+        class:on={kind === 'characters'}
+        onclick={() => switchTo('characters')}
+      >
+        Characters
+      </button>
+    </div>
   </header>
 
   <p class="dim lede">
-    Stories people on this server chose to share. What is shared is the card — the
-    title, the premise, the genre, the cover — and starting one writes a telling of
-    your own.
+    {#if kind === 'stories'}
+      Stories people on this server chose to share. What is shared is the card — the
+      title, the premise, the genre, the cover — and starting one writes a telling of
+      your own.
+    {:else}
+      Characters people on this server chose to share. A character is a card, so the
+      card comes whole; adding one copies her into your library, where you can edit
+      her and she stays yours even if the card comes down.
+    {/if}
   </p>
 
   <form class="filters" onsubmit={search}>
     <input
       class="search"
       type="search"
-      placeholder="Search titles and premises"
+      placeholder={kind === 'stories' ? 'Search titles and premises' : 'Search names and lines'}
       bind:value={q}
-      aria-label="Search shared stories"
+      aria-label={kind === 'stories' ? 'Search shared stories' : 'Search shared characters'}
     />
     <button class="go" type="submit">Search</button>
     <div class="spacer"></div>
     <select bind:value={sort} onchange={load} aria-label="Sort the shelf">
       <option value="recent">Newest shared</option>
-      <option value="turns">Deepest</option>
+      {#if kind === 'stories'}
+        <option value="turns">Deepest</option>
+      {:else}
+        <option value="updated">Recently edited</option>
+      {/if}
     </select>
   </form>
 
-  {#if shelf.genres.length > 0}
+  {#if chips.length > 0}
     <div class="chips">
-      <button class="chip" class:on={!genre} onclick={() => pick('')}>All</button>
-      {#each shelf.genres as g (g.genre)}
-        <button class="chip" class:on={genre === g.genre} onclick={() => pick(g.genre)}>
-          {g.genre} <span class="count">{g.count}</span>
+      <button class="chip" class:on={!picked} onclick={() => pick('')}>All</button>
+      {#each chips as c (c.name)}
+        <button class="chip" class:on={picked === c.name} onclick={() => pick(c.name)}>
+          {c.name} <span class="count">{c.count}</span>
         </button>
       {/each}
     </div>
@@ -110,50 +221,145 @@
   {#if error}
     <p class="error-text">{error}</p>
   {/if}
+  {#if notice}
+    <p class="dim notice">{notice}</p>
+  {/if}
 
   {#if loading}
     <p class="dim">Loading…</p>
-  {:else if shelf.items.length === 0}
-    <div class="empty">
-      <div class="empty-icon">◈</div>
-      <p class="dim">
-        {q || genre
-          ? 'Nothing on the shelf matches that.'
-          : 'Nothing is shared yet. Open one of your stories and press Share.'}
-      </p>
-    </div>
-  {:else}
-    <ul>
-      {#each shelf.items as item (item.id)}
-        <li>
-          <article class="tile">
-            <div class="cover">
-              {#if item.cover_image}
-                <Picture ref={item.cover_image} name={item.title} alt={`${item.title} cover`} />
-              {:else}
-                <span class="letter" aria-hidden="true">{item.title.slice(0, 1)}</span>
+  {:else if kind === 'stories'}
+    {#if shelf.items.length === 0}
+      <div class="empty">
+        <div class="empty-icon">◈</div>
+        <p class="dim">
+          {q || genre
+            ? 'Nothing on the shelf matches that.'
+            : 'Nothing is shared yet. Open one of your stories and press Share.'}
+        </p>
+      </div>
+    {:else}
+      <ul>
+        {#each shelf.items as item (item.id)}
+          <li>
+            <article class="tile">
+              <div class="cover">
+                {#if item.cover_image}
+                  <Picture ref={item.cover_image} name={item.title} alt={`${item.title} cover`} />
+                {:else}
+                  <span class="letter" aria-hidden="true">{item.title.slice(0, 1)}</span>
+                {/if}
+              </div>
+              <h2>{item.title}</h2>
+              <p class="by">
+                {item.creator}
+                {#if item.mine}<em>yours</em>{/if}
+                · {item.turns} {item.turns === 1 ? 'turn' : 'turns'}
+                {#if item.published_at}· {when(item.published_at)}{/if}
+              </p>
+              {#if item.premise}
+                <p class="premise">{item.premise}</p>
               {/if}
-            </div>
-            <h2>{item.title}</h2>
-            <p class="by">
-              {item.creator}
-              {#if item.mine}<em>yours</em>{/if}
-              · {item.turns} {item.turns === 1 ? 'turn' : 'turns'}
-              {#if item.published_at}· {when(item.published_at)}{/if}
-            </p>
-            {#if item.premise}
-              <p class="premise">{item.premise}</p>
-            {/if}
-            {#if item.tags.length}
-              <p class="tags">{item.tags.join(' · ')}</p>
-            {/if}
-            <button class="start" onclick={() => start(item)} disabled={starting !== null}>
-              {starting === item.id ? 'Starting…' : item.mine ? 'Play your copy' : 'Start this telling'}
-            </button>
-          </article>
-        </li>
-      {/each}
-    </ul>
+              {#if item.tags.length}
+                <p class="tags">{item.tags.join(' · ')}</p>
+              {/if}
+              <button class="start" onclick={() => start(item)} disabled={starting !== null}>
+                {starting === item.id ? 'Starting…' : item.mine ? 'Play your copy' : 'Start this telling'}
+              </button>
+            </article>
+          </li>
+        {/each}
+      </ul>
+    {/if}
+  {:else}
+    {#if cast.items.length === 0}
+      <div class="empty">
+        <div class="empty-icon">❖</div>
+        <p class="dim">
+          {q || tag
+            ? 'No shared character matches that.'
+            : 'Nobody has shared a character yet. Open one of yours and press Share.'}
+        </p>
+      </div>
+    {:else}
+      <ul>
+        {#each cast.items as item (item.id)}
+          <li>
+            <article class="tile">
+              <div class="cover">
+                {#if item.portrait}
+                  <Picture ref={item.portrait} name={item.name} alt={`${item.name} portrait`} />
+                {:else}
+                  <span class="letter" aria-hidden="true">{item.name.slice(0, 1)}</span>
+                {/if}
+              </div>
+              <h2>{item.name}</h2>
+              <p class="by">
+                {item.creator}
+                {#if item.mine}<em>yours</em>{/if}
+                {#if item.published_at}· {when(item.published_at)}{/if}
+              </p>
+              {#if item.summary}
+                <p class="premise">{item.summary}</p>
+              {/if}
+              {#if item.tags.length}
+                <p class="tags">{item.tags.join(' · ')}</p>
+              {/if}
+
+              {#if reading === item.id}
+                {#if card}
+                  <div class="card">
+                    {#if card.personality}
+                      <p><span class="label">Who they are</span>{card.personality}</p>
+                    {/if}
+                    {#if card.appearance}
+                      <p><span class="label">How they look</span>{card.appearance}</p>
+                    {/if}
+                    {#if card.greeting}
+                      <p class="greeting"><span class="label">Opens with</span>“{card.greeting}”</p>
+                    {/if}
+                    {#if card.example_dialogs}
+                      <pre class="lines">{card.example_dialogs}</pre>
+                    {/if}
+                    {#if Object.keys(card.stats).length}
+                      <p class="tags">
+                        {Object.entries(card.stats)
+                          .map(([k, v]) => `${k} ${v}`)
+                          .join(' · ')}
+                      </p>
+                    {/if}
+                  </div>
+                {:else}
+                  <p class="dim small">Reading the card…</p>
+                {/if}
+              {/if}
+
+              <div class="row">
+                <button class="start ghost" onclick={() => openCard(item)}>
+                  {reading === item.id ? 'Close the card' : 'Read the card'}
+                </button>
+                {#if item.mine}
+                  <button class="start" onclick={() => goto(`/characters/${item.id}`)}>
+                    Open yours
+                  </button>
+                {:else}
+                  <button
+                    class="start"
+                    onclick={() => invite(item)}
+                    disabled={adding !== null || addedIds.includes(item.id)}
+                  >
+                    {adding === item.id
+                      ? 'Adding…'
+                      : addedIds.includes(item.id)
+                        ? 'In your cast'
+                        : 'Add to my cast'}
+                  </button>
+                {/if}
+              </div>
+            </article>
+          </li>
+        {/each}
+      </ul>
+    {/if}
   {/if}
 </div>
 
@@ -173,10 +379,33 @@
     margin: 0;
     font-size: 1.3rem;
   }
+  .tabs {
+    display: flex;
+    gap: 4px;
+    margin-left: auto;
+  }
+  .tab {
+    font: inherit;
+    font-size: 0.78rem;
+    padding: 5px 11px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+  }
+  .tab.on {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
   .lede {
     margin: 0 0 14px;
     font-size: 0.85rem;
     max-width: 62ch;
+  }
+  .notice {
+    margin: 6px 0 0;
+    font-size: 0.8rem;
   }
   .filters {
     display: flex;
@@ -293,8 +522,43 @@
     font-size: 0.72rem;
     color: var(--text-dim);
   }
-  .start {
+  .card {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    border-top: 1px solid var(--border);
+    padding-top: 8px;
+    font-size: 0.8rem;
+  }
+  .card p {
+    margin: 0;
+  }
+  .label {
+    display: block;
+    font-size: 0.68rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-dim);
+  }
+  .greeting {
+    font-family: var(--font-story);
+  }
+  .lines {
+    margin: 0;
+    padding: 8px;
+    border-radius: 8px;
+    background: var(--bg-raised);
+    font-size: 0.72rem;
+    white-space: pre-wrap;
+    max-height: 160px;
+    overflow: auto;
+  }
+  .row {
     margin-top: auto;
+    display: flex;
+    gap: 6px;
+  }
+  .start {
     font: inherit;
     font-size: 0.8rem;
     padding: 7px 10px;
@@ -304,9 +568,15 @@
     color: inherit;
     cursor: pointer;
   }
+  .start.ghost {
+    color: var(--text-dim);
+  }
   .start:disabled {
     opacity: 0.55;
     cursor: default;
+  }
+  .small {
+    font-size: 0.75rem;
   }
   .empty {
     text-align: center;

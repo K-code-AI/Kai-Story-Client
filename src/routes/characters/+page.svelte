@@ -87,6 +87,9 @@
   function label(source: string): string {
     if (source === 'manual') return 'written here';
     if (source === 'json') return 'JSON import';
+    // Not "Card Shared": the mark that matters is that this one arrived from
+    // somebody else's card, which is why it can be edited without anyone's say.
+    if (source === 'shared') return 'from the shelf';
     return `Card ${source.replace('card_v', 'V')}`;
   }
 </script>
@@ -166,7 +169,11 @@
           <button class="cast-card" onclick={() => goto(`/characters/${person.id}`)}>
             <Picture ref={person.portrait_ref} name={person.name} />
             <span class="cast-body">
-              <span class="cast-name">{person.name}</span>
+              <span class="cast-name"
+                >{person.name}{#if person.published}<span class="mark" title="On the shared shelf"
+                    > ◈</span
+                  >{/if}</span
+                >
               {#if person.summary}
                 <span class="cast-line">{person.summary.slice(0, 140)}</span>
               {/if}
@@ -259,6 +266,10 @@
     color: var(--warn);
     border-left: 2px solid var(--warn);
     padding-left: 10px;
+  }
+  .mark {
+    color: var(--accent);
+    font-size: 0.72rem;
   }
   .row {
     display: flex;

@@ -15,6 +15,8 @@
   let loading = true;
   let error = '';
   let exporting: ExportFormat | null = null;
+  let sharing = false;
+  let note = '';
 
   /** The card fields a person reads first, in the order a card lists them. */
   const sections = [
@@ -52,6 +54,27 @@
       error = e instanceof ApiError ? e.message : 'Export failed';
     } finally {
       exporting = null;
+    }
+  }
+
+  async function toggleShare() {
+    if (!person) return;
+    sharing = true;
+    note = '';
+    error = '';
+    try {
+      const res = person.published
+        ? await api.unpublishCharacter(person.id)
+        : await api.publishCharacter(person.id);
+      // The Server says what shared rather than this file paraphrasing it, so
+      // the two can never disagree about what a tap exposed.
+      note = res.message;
+      person = { ...person, published: res.published, published_at: res.published_at };
+    } catch (e) {
+      note = '';
+      error = e instanceof ApiError ? e.message : 'Could not reach Kai';
+    } finally {
+      sharing = false;
     }
   }
 
@@ -97,12 +120,34 @@
           {label(person.source)}
           {#if !person.portrait_ref}· no portrait yet{/if}
         </p>
+        {#if person.origin}
+          <p class="dim tiny">
+            Added from {person.origin.creator ?? 'a shared card'} — “{person.origin.name}”.
+            This copy is yours to change.
+          </p>
+        {/if}
         {#if person.tags.length}
           <ul class="tags">
             {#each person.tags as tag (tag)}<li>{tag}</li>{/each}
           </ul>
         {/if}
       </div>
+    </div>
+
+    <div class="share">
+      <button class="ghost" onclick={toggleShare} disabled={sharing}>
+        {sharing ? '…' : person.published ? 'Take it off the shelf' : 'Share this character'}
+      </button>
+      {#if note}
+        <span class="dim">{note}</span>
+      {:else if person.published}
+        <span class="dim">
+          Out since
+          {person.published_at ? new Date(person.published_at).toLocaleDateString() : 'somewhen'}
+        </span>
+      {:else}
+        <span class="dim">The card goes whole, with your name on it.</span>
+      {/if}
     </div>
 
     {#if error}
@@ -249,6 +294,16 @@
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
+  }
+  .share {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 10px;
+    margin-top: 18px;
+  }
+  .share .dim {
+    font-size: 0.78rem;
   }
   .new {
     padding: 7px 14px;

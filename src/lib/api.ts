@@ -168,8 +168,62 @@ export interface Character {
   portrait_ref: string | null;
   tags: string[];
   source: string;
+  /** On the shelf right now. A card that is quietly shared is a privacy bug. */
+  published: boolean;
+  published_at: string | null;
+  /** Whose card this one was copied from, on the detail answer only. */
+  origin?: CharacterOrigin | null;
   created_at: string;
   updated_at: string;
+}
+
+export interface CharacterOrigin {
+  character_id: number;
+  name: string;
+  creator: string | null;
+}
+
+/** One tile on the character shelf: a face, a name, a line about them. */
+export interface CharacterTile {
+  id: number;
+  name: string;
+  summary: string | null;
+  tags: string[];
+  portrait: string | null;
+  creator: string;
+  published_at: string | null;
+  mine: boolean;
+}
+
+export interface CharacterShelf {
+  items: CharacterTile[];
+  total: number;
+  /** Only the tags with something under them, so no chip leads to nothing. */
+  tags: { tag: string; count: number }[];
+}
+
+/** The whole card, as the Server hands it to somebody who did not write it. */
+export interface SharedCharacterCard {
+  id: number;
+  name: string;
+  summary: string | null;
+  personality: string | null;
+  appearance: string | null;
+  greeting: string | null;
+  example_dialogs: string | null;
+  stats: Record<string, string | number>;
+  tags: string[];
+  portrait: string | null;
+  creator: string | null;
+  /** You already added this one. The button can say so instead of offering. */
+  added: boolean;
+}
+
+export interface AddedCharacter {
+  character: Character;
+  already: boolean;
+  credit: CharacterOrigin;
+  message: string;
 }
 
 /** What POST /characters/import says a card file holds. */
@@ -368,6 +422,36 @@ export const api = {
       `/api/v1/discover/${id}/play`,
       { method: 'POST' }
     ),
+
+  /** Put a character card on the shelf. A character is the thing meant to travel. */
+  publishCharacter: (id: number) =>
+    request<Character & { message: string }>(`/api/v1/characters/${id}/publish`, {
+      method: 'POST'
+    }),
+
+  unpublishCharacter: (id: number) =>
+    request<Character & { message: string }>(`/api/v1/characters/${id}/publish`, {
+      method: 'DELETE'
+    }),
+
+  discoverCharacters: (
+    filters: { tag?: string; q?: string; sort?: string } = {}
+  ) => {
+    const params = new URLSearchParams();
+    for (const [key, value] of Object.entries(filters)) if (value) params.set(key, value);
+    const query = params.toString();
+    return request<CharacterShelf>(`/api/v1/discover/characters${query ? `?${query}` : ''}`);
+  },
+
+  /** The whole card, read by somebody who has not added her yet. */
+  sharedCharacter: (id: number) =>
+    request<SharedCharacterCard>(`/api/v1/discover/characters/${id}`),
+
+  /** Copy a shared card into your own library, where you can edit it. */
+  addSharedCharacter: (id: number) =>
+    request<AddedCharacter>(`/api/v1/discover/characters/${id}/add`, {
+      method: 'POST'
+    }),
 
   archiveStory: (id: number) =>
     request<{ ok: boolean }>(`/api/v1/stories/${id}/archive`, { method: 'POST' }),
