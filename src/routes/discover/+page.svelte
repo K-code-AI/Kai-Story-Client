@@ -35,6 +35,8 @@
   let card = $state<SharedCharacterCard | null>(null);
   let addedIds = $state<number[]>([]);
   let adding = $state<number | null>(null);
+  /** What the Server said after the last card came in, in its words. */
+  let notice = $state('');
 
   onMount(() => {
     if (!$authToken) {
@@ -144,8 +146,6 @@
       adding = null;
     }
   }
-
-  let notice = $state('');
 
   function when(iso: string | null): string {
     if (!iso) return '';
