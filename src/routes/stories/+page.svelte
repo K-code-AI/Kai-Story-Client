@@ -14,7 +14,10 @@
   let stories: StoryList = { items: [], total: 0 };
   let loading = true;
   let error = '';
-  let mode = ''; // '' | 'new' | 'png' | 'gen' — which way to start is shown
+  // '' | 'menu' | 'custom' | 'png' | 'gen' | 'new' — which way to start is shown.
+  // One door, then a choice of doors: New story opens the menu, the menu
+  // offers a PNG or a custom start, and a custom start is generated or written.
+  let mode = '';
 
   onMount(() => {
     if (!$authToken) {
@@ -68,13 +71,35 @@
     <span class="dot" data-open={$connState} title="Server connection"></span>
     <div class="spacer"></div>
     {#if mode === ''}
-      <button class="new" onclick={() => (mode = 'png')}>Load PNG…</button>
-      <button class="new" onclick={() => (mode = 'gen')}>Generate a Start</button>
-      <button class="new" onclick={() => (mode = 'new')}>+ New story</button>
+      <button class="new" onclick={() => (mode = 'menu')}>+ New story</button>
     {/if}
   </header>
 
-  {#if mode === 'png'}
+  {#if mode === 'menu'}
+    <div class="card menu">
+      <h2>New story</h2>
+      <button class="pick" onclick={() => (mode = 'png')}>
+        <strong>Load a PNG</strong>
+        <span class="dim small">A card from the deck carries the world in.</span>
+      </button>
+      <button class="pick" onclick={() => (mode = 'custom')}>
+        <strong>Custom start</strong>
+        <span class="dim small">No card — choose a way to begin from nothing.</span>
+      </button>
+    </div>
+  {:else if mode === 'custom'}
+    <div class="card menu">
+      <h2>Custom start</h2>
+      <button class="pick" onclick={() => (mode = 'gen')}>
+        <strong>Help me generate one</strong>
+        <span class="dim small">Answer a few questions and Kai invents the start.</span>
+      </button>
+      <button class="pick" onclick={() => (mode = 'new')}>
+        <strong>Write one myself</strong>
+        <span class="dim small">Title, premise and character, in your own words.</span>
+      </button>
+    </div>
+  {:else if mode === 'png'}
     <PngStart
       onCreated={(id) => {
         mode = '';
@@ -108,9 +133,8 @@
       <div class="empty-icon">✦</div>
       <p class="dim">No stories yet.</p>
       <p class="dim small">
-        Load a PNG card, generate a start from a mood, or tap <strong>New
-        story</strong> and describe a world. Signed in as
-        <strong>{$currentUser?.username}</strong>.
+        Tap <strong>New story</strong> to load a PNG card or begin from
+        nothing. Signed in as <strong>{$currentUser?.username}</strong>.
       </p>
     </div>
   {:else}
@@ -182,6 +206,30 @@
   .new {
     padding: 7px 14px;
     font-size: 0.9rem;
+  }
+  /* The menu is two whole-tile choices, not a row of buttons: each door says
+     what is behind it before it is opened. */
+  .menu {
+    display: grid;
+    gap: 10px;
+    padding: 16px;
+  }
+  .menu h2 {
+    margin: 0;
+    font-size: 1.05rem;
+  }
+  .pick {
+    display: grid;
+    gap: 3px;
+    text-align: left;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 12px 14px;
+    cursor: pointer;
+  }
+  .pick:hover {
+    border-color: var(--accent);
   }
   .empty {
     text-align: center;

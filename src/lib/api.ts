@@ -536,10 +536,16 @@ export const api = {
     >('/api/v1/characters/import/confirm', { method: 'POST', body: { token, force, kind } }),
 
   /** No card, no premise: describe a mood and Kai invents the start. */
-  generateStart: (vibe: string, tone = '', genre = '') =>
+  generateStart: (body: {
+    vibe?: string;
+    tone?: string;
+    genre?: string;
+    setting?: string;
+    role?: string;
+  }) =>
     request<{ story: StorySummary; opening: StoryTurn }>('/api/v1/stories/generate-start', {
       method: 'POST',
-      body: { vibe, tone, genre }
+      body
     }),
 
   deleteCharacter: (id: number) =>
