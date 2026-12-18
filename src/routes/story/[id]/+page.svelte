@@ -6,7 +6,6 @@
   import { authToken } from '#lib/config';
   import { socket, type KaiEvent } from '#lib/ws';
   import Memory from './Memory.svelte';
-  import Roll from './Roll.svelte';
   import Art from './Art.svelte';
   import Share from './Share.svelte';
 
@@ -208,16 +207,6 @@
     {#if story}
       <Share story={story} onchanged={refreshWhereWeStand} />
     {/if}
-    {#if story}
-      <Art
-        {storyId}
-        sceneId={sceneId}
-        ref={sceneRef}
-        caption={artCaption}
-        autoArt={story.auto_art}
-        onfiled={refreshWhereWeStand}
-      />
-    {/if}
 
     <div class="transcript">
       {#each turns as t (t.id)}
@@ -238,6 +227,17 @@
         <p class="thinking"><span></span><span></span><span></span></p>
       {/if}
     </div>
+
+    {#if story}
+      <Art
+        {storyId}
+        sceneId={sceneId}
+        ref={sceneRef}
+        caption={artCaption}
+        autoArt={story.auto_art}
+        onfiled={refreshWhereWeStand}
+      />
+    {/if}
 
     {#if error}
       <p class="error-text">{error}</p>
@@ -281,7 +281,6 @@
     {/if}
   {/if}
   {#if story}
-    <Roll {storyId} since={turns.length} />
     <Memory {storyId} since={turns.length} />
   {/if}
 </div>

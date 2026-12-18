@@ -462,6 +462,10 @@ export const api = {
       method: 'DELETE'
     }),
 
+  /** Erase the story — turns, scenes and memories with it. The shelf's way back. */
+  deleteStory: (id: number) =>
+    request<{ ok: boolean }>(`/api/v1/stories/${id}`, { method: 'DELETE' }),
+
   discover: (filters: { genre?: string; tag?: string; q?: string; sort?: string } = {}) => {
     const params = new URLSearchParams();
     for (const [key, value] of Object.entries(filters)) if (value) params.set(key, value);

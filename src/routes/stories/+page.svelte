@@ -42,6 +42,18 @@
     goto(`/story/${id}`);
   }
 
+  /** The shelf's way back: ask once, then erase — turns and memories with it. */
+  async function remove(story: StorySummary) {
+    if (!confirm(`Delete “${story.title}” for good? Every turn and memory goes with it.`)) return;
+    error = '';
+    try {
+      await api.deleteStory(story.id);
+      stories = { items: stories.items.filter((s) => s.id !== story.id), total: stories.total - 1 };
+    } catch (e) {
+      error = e instanceof ApiError ? e.message : 'The story would not go.';
+    }
+  }
+
   /** The line a tile is picked by: where the story stopped, not when. */
   function where(story: StorySummary): string {
     const p = story.progress;
@@ -123,6 +135,13 @@
               >{new Date(story.updated_at).toLocaleDateString()} · {story.character_name ?? '—'}</span
             >
           </button>
+          <button
+            class="drop"
+            title="Delete this story for good"
+            aria-label={`Delete ${story.title}`}
+            onclick={() => remove(story)}
+            >✕</button
+          >
         </li>
       {/each}
     </ul>
@@ -181,6 +200,25 @@
     margin: 0;
     display: grid;
     gap: 10px;
+  }
+  ul li {
+    position: relative;
+  }
+  .drop {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: var(--radius);
+    color: var(--text-dim);
+    font-size: 0.8rem;
+    line-height: 1;
+    padding: 5px 7px;
+  }
+  .drop:hover {
+    color: var(--fail);
+    border-color: var(--border);
   }
   .story-card {
     /* A cover is a strip, not a face: the tile only appears when there is art. */
