@@ -904,7 +904,14 @@ export function pictureUrl(ref: string | null | undefined): Promise<string | nul
   const key = `${base()}|${ref}`;
   const known = pictureCache.get(key);
   if (known) return known;
-  const pending = fetchPicture(ref);
+  // A miss is not a fact about the picture, it is a fact about this moment: a
+  // server mid-restart answers a null once and the picture is there a second
+  // later. Caching that null would keep the letter tile on screen for the whole
+  // page load, so a null is dropped from the cache and the next ask tries again.
+  const pending = fetchPicture(ref).then((resolved) => {
+    if (resolved === null) pictureCache.delete(key);
+    return resolved;
+  });
   pictureCache.set(key, pending);
   return pending;
 }
