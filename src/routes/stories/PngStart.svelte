@@ -13,6 +13,9 @@
   let pending: Awaited<ReturnType<typeof api.importCard>> | null = $state(null);
   let busy = $state(false);
   let error = $state('');
+  // What the player says the card is, once they have said otherwise; empty
+  // keeps the detection.
+  let override: '' | 'character' | 'scenario' = $state('');
 
   async function onPick() {
     const file = picker?.files?.[0];
@@ -27,6 +30,7 @@
     }
     try {
       pending = await api.importCard(await fileToBase64(file), file.name);
+      override = '';
     } catch (e) {
       error = e instanceof ApiError ? e.message : 'That file could not be read as a card';
     } finally {
@@ -40,7 +44,7 @@
     busy = true;
     error = '';
     try {
-      const created = await api.confirmImport(pending.token, force);
+      const created = await api.confirmImport(pending.token, force, override || undefined);
       const title = created.name || 'Untitled';
       const story = await api.createStory(
         created.kind === 'scenario'
@@ -75,10 +79,26 @@
   {:else}
     <p>
       <strong>{pending.preview.name || 'Untitled'}</strong>
-      — {pending.preview.kind === 'scenario'
-        ? 'a world to play in. The story begins inside it.'
-        : 'a character. The story begins with them.'}
+      — detected as
+      <strong>{(override || pending.preview.kind) === 'scenario' ? 'a world' : 'a character'}</strong>.
+      {#if (override || pending.preview.kind) === 'scenario'}
+        The story begins inside it.
+      {:else}
+        The story begins with them.
+      {/if}
     </p>
+    <div class="kind-choice" role="radiogroup" aria-label="What the card is">
+      <button
+        type="button"
+        class={(override || pending.preview.kind) === 'character' ? 'on' : ''}
+        onclick={() => (override = 'character')}
+      >Character</button>
+      <button
+        type="button"
+        class={(override || pending.preview.kind) === 'scenario' ? 'on' : ''}
+        onclick={() => (override = 'scenario')}
+      >Scenario / World</button>
+    </div>
     {#if pending.preview.summary}
       <p class="dim small">{pending.preview.summary.slice(0, 300)}</p>
     {/if}
@@ -120,5 +140,21 @@
     background: transparent;
     border: 1px solid var(--border);
     color: var(--text-dim);
+  }
+  .kind-choice {
+    display: flex;
+    gap: 8px;
+  }
+  .kind-choice button {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--text-dim);
+    border-radius: var(--radius);
+    padding: 5px 11px;
+    font-size: 0.8rem;
+  }
+  .kind-choice button.on {
+    border-color: var(--accent, currentColor);
+    color: var(--text);
   }
 </style>

@@ -518,17 +518,17 @@ export const api = {
       body: { file_b64, filename }
     }),
 
-  confirmImport: (token: string, force = false) =>
+  confirmImport: (token: string, force = false, kind?: 'character' | 'scenario') =>
     request<
       | (Character & { kind: 'character'; card?: { spec: string; unacted: string[]; warnings: string[] } })
       | { id: number; name: string; kind: 'scenario'; card?: { spec: string; unacted: string[]; warnings: string[] } }
-    >('/api/v1/characters/import/confirm', { method: 'POST', body: { token, force } }),
+    >('/api/v1/characters/import/confirm', { method: 'POST', body: { token, force, kind } }),
 
   /** No card, no premise: describe a mood and Kai invents the start. */
-  generateStart: (vibe: string) =>
+  generateStart: (vibe: string, tone = '', genre = '') =>
     request<{ story: StorySummary; opening: StoryTurn }>('/api/v1/stories/generate-start', {
       method: 'POST',
-      body: { vibe }
+      body: { vibe, tone, genre }
     }),
 
   deleteCharacter: (id: number) =>

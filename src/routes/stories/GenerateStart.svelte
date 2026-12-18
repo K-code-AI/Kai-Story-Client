@@ -7,15 +7,20 @@
   } = $props();
 
   let vibe = $state('');
+  let tone = $state('');
+  let genre = $state('');
   let busy = $state(false);
   let error = $state('');
+
+  /** The tones the seed prompt knows; 'any' leaves it to the model. */
+  const TONES = ['', 'dark fantasy', 'science fiction', 'horror', 'romance', 'swashbuckling', 'cozy', 'absurd'];
 
   async function generate() {
     if (busy) return;
     busy = true;
     error = '';
     try {
-      const res = await api.generateStart(vibe.trim());
+      const res = await api.generateStart(vibe.trim(), tone, genre.trim());
       onCreated(res.story.id);
     } catch (e) {
       error = e instanceof ApiError ? e.message : 'Could not start the story';
@@ -40,6 +45,24 @@
       placeholder="A heist on a train that never stops…"
     ></textarea>
   </label>
+  <div class="choices">
+    <label>
+      Tone
+      <select bind:value={tone}>
+        {#each TONES as t}
+          <option value={t}>{t || 'Surprise me'}</option>
+        {/each}
+      </select>
+    </label>
+    <label>
+      Genre
+      <input
+        bind:value={genre}
+        maxlength="60"
+        placeholder="gothic, space western…"
+      />
+    </label>
+  </div>
   {#if error}<p class="error-text">{error}</p>{/if}
   <div class="actions">
     <button type="button" class="ghost" onclick={onCancel}>Cancel</button>
@@ -67,6 +90,13 @@
   }
   textarea {
     resize: vertical;
+  }
+  .choices {
+    display: flex;
+    gap: 10px;
+  }
+  .choices label {
+    flex: 1;
   }
   .actions {
     display: flex;

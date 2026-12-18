@@ -20,6 +20,9 @@
   let busy = false;
   let pending: ImportPreview | null = null;
   let picker: HTMLInputElement;
+  // What the player says the card is, once they have said otherwise; empty
+  // keeps the detection.
+  let override: '' | 'character' | 'scenario' = '';
 
   onMount(() => {
     if (!$authToken) {
@@ -47,6 +50,7 @@
     picker.value = '';
     if (!file) return;
     error = '';
+    override = '';
     busy = true;
     if (file.size > MAX_CARD_BYTES) {
       error = `${file.name} is bigger than the 32 MB a card file can be.`;
@@ -67,7 +71,7 @@
     busy = true;
     error = '';
     try {
-      const created = await api.confirmImport(pending.token, force);
+      const created = await api.confirmImport(pending.token, force, override || undefined);
       pending = null;
       await load();
       // A world card is not a cast member: it lands on the Worlds shelf.
@@ -109,7 +113,26 @@
   {#if pending}
     <section class="preview">
       <h2>{pending.preview.name || 'Untitled character'}</h2>
-      {#if pending.preview.kind === 'scenario'}
+      <p class="detected">
+        This was detected as:
+        <strong>{(override || pending.preview.kind) === 'scenario' ? 'a Scenario / World' : 'a Character'}</strong>
+        {#if override && override !== pending.preview.kind}
+          <span class="dim">(your choice — it was detected as {pending.preview.kind})</span>
+        {/if}
+      </p>
+      <div class="kind-choice" role="radiogroup" aria-label="What the card is">
+        <button
+          type="button"
+          class={ (override || pending.preview.kind) === 'character' ? 'on' : ''}
+          onclick={() => (override = 'character')}
+        >Character</button>
+        <button
+          type="button"
+          class={ (override || pending.preview.kind) === 'scenario' ? 'on' : ''}
+          onclick={() => (override = 'scenario')}
+        >Scenario / World</button>
+      </div>
+      {#if (override || pending.preview.kind) === 'scenario'}
         <p class="warn-box">
           Scenario card — this is a world to play in, not a person. It lands on
           the Worlds shelf, and a story can be started in it.
@@ -149,7 +172,7 @@
 
       <div class="row">
         <button class="new" disabled={busy} onclick={() => confirm(pending?.is_duplicate ?? false)}>
-          {pending?.preview.kind === 'scenario' ? 'Make it a world' : 'Add to cast'}
+          {(override || pending?.preview.kind) === 'scenario' ? 'Make it a world' : 'Add to cast'}
         </button>
         <button class="ghost" disabled={busy} onclick={() => (pending = null)}>Cancel</button>
       </div>
@@ -348,5 +371,26 @@
     color: var(--text-dim);
     border-radius: var(--radius);
     padding: 8px 14px;
+  }
+  .detected {
+    margin: 4px 0;
+    font-size: 0.9rem;
+  }
+  .kind-choice {
+    display: flex;
+    gap: 8px;
+    margin: 6px 0 10px;
+  }
+  .kind-choice button {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--text-dim);
+    border-radius: var(--radius);
+    padding: 6px 12px;
+    font-size: 0.82rem;
+  }
+  .kind-choice button.on {
+    border-color: var(--accent, currentColor);
+    color: var(--text);
   }
 </style>
