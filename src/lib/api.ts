@@ -157,6 +157,8 @@ export interface StoryTurn {
   user_input: string | null;
   narrative: string;
   choices: string[];
+  /** Pictures filed for this exchange, in the order they landed. */
+  art: { ref: string; slot: string }[];
   model: string | null;
   created_at: string;
 }

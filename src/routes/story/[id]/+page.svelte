@@ -7,6 +7,7 @@
   import { socket, type KaiEvent } from '#lib/ws';
   import Memory from './Memory.svelte';
   import Art from './Art.svelte';
+  import Picture from '#lib/Picture.svelte';
   import Share from './Share.svelte';
 
   const connState = socket.state;
@@ -221,6 +222,9 @@
         {#if t.narrative}
           <p class="narrative">{t.narrative}</p>
         {/if}
+        {#each t.art ?? [] as a (a.ref)}
+          <div class="turn-art"><Picture ref={a.ref} alt="the picture drawn for this turn" /></div>
+        {/each}
       {/each}
 
       {#if streamText}
@@ -373,6 +377,14 @@
     line-height: 1.65;
     margin: 0;
     white-space: pre-wrap;
+  }
+  /* A picture in the history keeps its own proportion and the column's
+   * width: the transcript is text, picture, answer, picture, and each
+   * picture sits under the words it was drawn for. */
+  .turn-art {
+    --pic-w: 100%;
+    --pic-h: auto;
+    --pic-radius: 12px;
   }
   .caret {
     animation: blink 1s steps(1) infinite;
