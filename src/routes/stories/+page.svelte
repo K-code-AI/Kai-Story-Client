@@ -208,13 +208,15 @@
     position: absolute;
     top: 8px;
     right: 8px;
-    background: transparent;
-    border: 1px solid transparent;
+    /* A corner glyph this quiet reads as decoration, and the shelf's only way
+     * back went unseen. A real button: raised, bordered, tap-sized. */
+    background: var(--bg-raised);
+    border: 1px solid var(--border);
     border-radius: var(--radius);
     color: var(--text-dim);
-    font-size: 0.8rem;
+    font-size: 0.95rem;
     line-height: 1;
-    padding: 5px 7px;
+    padding: 7px 10px;
   }
   .drop:hover {
     color: var(--fail);

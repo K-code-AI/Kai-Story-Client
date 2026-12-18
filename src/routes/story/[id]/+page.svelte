@@ -57,6 +57,19 @@
   );
 
   /** Re-read where we stand after a picture lands, leaving the transcript alone. */
+  /** The play screen's way back: the shelf's ✕ is easy to miss from inside a
+   *  story, so the story itself carries the same one-confirm erase. */
+  async function deleteStory() {
+    if (!story) return;
+    if (!confirm(`Delete “${story.title}” for good? Every turn and memory goes with it.`)) return;
+    try {
+      await api.deleteStory(story.id);
+      goto('/stories');
+    } catch (e) {
+      loadError = e instanceof ApiError ? e.message : 'The story would not go.';
+    }
+  }
+
   async function refreshWhereWeStand() {
     try {
       const res = await api.story(storyId);
@@ -212,6 +225,7 @@
     {/if}
     {#if story}
       <Share story={story} onchanged={refreshWhereWeStand} />
+      <button class="drop-story" onclick={deleteStory}>Delete this story</button>
     {/if}
 
     <div class="transcript">
@@ -341,6 +355,18 @@
   }
   .dot[data-open='connecting'] {
     background: var(--warn);
+  }
+  .drop-story {
+    margin-top: 10px;
+    background: transparent;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    color: var(--text-dim);
+    font-size: 0.85rem;
+    padding: 6px 12px;
+  }
+  .drop-story:hover {
+    color: var(--fail);
   }
   .where {
     margin: 0 0 10px;
