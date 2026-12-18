@@ -24,6 +24,8 @@ export interface SystemInfo {
   version: string;
   setup_complete: boolean;
   has_users: boolean;
+  /** Where the Server's own admin door is, in the Server's words. */
+  admin_url: string;
 }
 
 export interface StoryProgress {

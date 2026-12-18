@@ -12,8 +12,9 @@
   let error = '';
   let info: SystemInfo | null = null;
 
-  /** The Server's own admin door, wherever this browser thinks the Server is. */
-  $: adminUrl = `${(server || '').trim().replace(/\/+$/, '')}/admin`;
+  /** The Server's own admin door — the Server names it, since a proxied
+   *  dev client cannot guess the port the Server actually listens on. */
+  $: adminUrl = info?.admin_url || `${(server || '').trim().replace(/\/+$/, '')}/admin`;
 
   /** What the Server is not yet able to answer at, in its own words. */
   $: notReady =
