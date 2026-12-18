@@ -221,7 +221,7 @@
 <section class="art">
   {#if shownRef}
     <div class="frame">
-      <Picture {shownRef} alt={shownCaption || 'the scene'} />
+      <Picture ref={shownRef} alt={shownCaption || 'the scene'} />
       {#if drawing}
         <div class="again">
           <span>
