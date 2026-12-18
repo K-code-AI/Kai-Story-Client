@@ -6,13 +6,15 @@
   import { authToken, currentUser } from '#lib/config';
   import { socket } from '#lib/ws';
   import NewStory from './NewStory.svelte';
+  import PngStart from './PngStart.svelte';
+  import GenerateStart from './GenerateStart.svelte';
 
   const connState = socket.state;
 
   let stories: StoryList = { items: [], total: 0 };
   let loading = true;
   let error = '';
-  let creating = false;
+  let mode = ''; // '' | 'new' | 'png' | 'gen' — which way to start is shown
 
   onMount(() => {
     if (!$authToken) {
@@ -53,18 +55,36 @@
     <h1>Stories</h1>
     <span class="dot" data-open={$connState} title="Server connection"></span>
     <div class="spacer"></div>
-    {#if !creating}
-      <button class="new" onclick={() => (creating = true)}>+ New story</button>
+    {#if mode === ''}
+      <button class="new" onclick={() => (mode = 'png')}>Load PNG…</button>
+      <button class="new" onclick={() => (mode = 'gen')}>Generate a Start</button>
+      <button class="new" onclick={() => (mode = 'new')}>+ New story</button>
     {/if}
   </header>
 
-  {#if creating}
-    <NewStory
+  {#if mode === 'png'}
+    <PngStart
       onCreated={(id) => {
-        creating = false;
+        mode = '';
         opened(id);
       }}
-      onCancel={() => (creating = false)}
+      onCancel={() => (mode = '')}
+    />
+  {:else if mode === 'gen'}
+    <GenerateStart
+      onCreated={(id) => {
+        mode = '';
+        opened(id);
+      }}
+      onCancel={() => (mode = '')}
+    />
+  {:else if mode === 'new'}
+    <NewStory
+      onCreated={(id) => {
+        mode = '';
+        opened(id);
+      }}
+      onCancel={() => (mode = '')}
     />
   {:else if loading}
     <p class="dim">Loading…</p>
@@ -76,7 +96,8 @@
       <div class="empty-icon">✦</div>
       <p class="dim">No stories yet.</p>
       <p class="dim small">
-        Tap <strong>New story</strong> and describe a world. Signed in as
+        Load a PNG card, generate a start from a mood, or tap <strong>New
+        story</strong> and describe a world. Signed in as
         <strong>{$currentUser?.username}</strong>.
       </p>
     </div>

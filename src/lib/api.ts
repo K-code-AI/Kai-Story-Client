@@ -238,6 +238,8 @@ export interface CardPreview {
   personality: string;
   greeting: string;
   tags: string[];
+  /** What the card is: a person to talk with, or a world to play in. */
+  kind: 'character' | 'scenario';
   /** Fields this card carries that Kai has nowhere to put. */
   unacted: string[];
   warnings: string[];
@@ -428,6 +430,8 @@ export const api = {
     premise?: string;
     character_name?: string;
     tone?: string;
+    character_id?: number;
+    world_id?: number;
   }) =>
     request<{ story: StorySummary; opening: StoryTurn }>('/api/v1/stories', {
       method: 'POST',
@@ -515,10 +519,17 @@ export const api = {
     }),
 
   confirmImport: (token: string, force = false) =>
-    request<Character & { card?: { spec: string; unacted: string[]; warnings: string[] } }>(
-      '/api/v1/characters/import/confirm',
-      { method: 'POST', body: { token, force } }
-    ),
+    request<
+      | (Character & { kind: 'character'; card?: { spec: string; unacted: string[]; warnings: string[] } })
+      | { id: number; name: string; kind: 'scenario'; card?: { spec: string; unacted: string[]; warnings: string[] } }
+    >('/api/v1/characters/import/confirm', { method: 'POST', body: { token, force } }),
+
+  /** No card, no premise: describe a mood and Kai invents the start. */
+  generateStart: (vibe: string) =>
+    request<{ story: StorySummary; opening: StoryTurn }>('/api/v1/stories/generate-start', {
+      method: 'POST',
+      body: { vibe }
+    }),
 
   deleteCharacter: (id: number) =>
     request<{ ok: boolean }>(`/api/v1/characters/${id}`, { method: 'DELETE' }),

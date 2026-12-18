@@ -70,7 +70,8 @@
       const created = await api.confirmImport(pending.token, force);
       pending = null;
       await load();
-      goto(`/characters/${created.id}`);
+      // A world card is not a cast member: it lands on the Worlds shelf.
+      goto(created.kind === 'scenario' ? `/worlds/${created.id}` : `/characters/${created.id}`);
     } catch (e) {
       // A preview is single-use: if the Server dropped it, the file goes again.
       if (e instanceof ApiError && e.code === 'import_expired') {
@@ -108,6 +109,12 @@
   {#if pending}
     <section class="preview">
       <h2>{pending.preview.name || 'Untitled character'}</h2>
+      {#if pending.preview.kind === 'scenario'}
+        <p class="warn-box">
+          Scenario card — this is a world to play in, not a person. It lands on
+          the Worlds shelf, and a story can be started in it.
+        </p>
+      {/if}
       <p class="dim small">
         {pending.preview.spec}
         {#if pending.preview.creator}· by {pending.preview.creator}{/if}
@@ -142,7 +149,7 @@
 
       <div class="row">
         <button class="new" disabled={busy} onclick={() => confirm(pending?.is_duplicate ?? false)}>
-          Add to cast
+          {pending?.preview.kind === 'scenario' ? 'Make it a world' : 'Add to cast'}
         </button>
         <button class="ghost" disabled={busy} onclick={() => (pending = null)}>Cancel</button>
       </div>
