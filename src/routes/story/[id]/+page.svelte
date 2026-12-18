@@ -19,6 +19,10 @@
   let streamingTurnId = $state<number | null>(null);
   let choices = $state<string[]>([]);
   let busy = $state(false); // a turn is in flight
+  // The story model is off the card while a picture draws, so a query now
+  // would wait for a reload. The server announces the intention (art.start)
+  // and the outcome (art.attach / art.fail); until then the next turn waits.
+  let drawing = $state<string | null>(null);
   let error = $state('');
   // Why this pause is longer than a pause should be. Under some GPU policies a
   // picture took the story model off the card, and a reload is minutes on a
@@ -76,7 +80,17 @@
       // A picture filed for a turn belongs in the transcript where it was
       // drawn, so the bus re-reads the history the moment one lands.
       socket.on('art.attach', (ev: KaiEvent) => {
-        if (mine(ev)) void load();
+        if (!mine(ev)) return;
+        drawing = null;
+        void load();
+      }),
+      // The intention arrives before the render: block the next turn so the
+      // player does not query the story model while it is off the card.
+      socket.on('art.start', (ev: KaiEvent) => {
+        if (mine(ev)) drawing = slotWord((ev.payload as { slot?: string }).slot);
+      }),
+      socket.on('art.fail', (ev: KaiEvent) => {
+        if (mine(ev)) drawing = null;
       })
     ];
     load();
@@ -101,6 +115,13 @@
 
   function mine(ev: KaiEvent): boolean {
     return (ev.payload as { story_id?: number }).story_id === storyId;
+  }
+
+  /** The intention in the player's words: which picture Kai is drawing. */
+  function slotWord(slot?: string): string {
+    if (slot === 'cover') return 'Kai is drawing the cover of this story';
+    if (slot === 'portrait') return 'Kai is drawing a portrait for this story';
+    return 'Kai is drawing the scene';
   }
 
   function onDelta(ev: KaiEvent) {
@@ -147,7 +168,7 @@
   }
 
   async function act(action: string) {
-    if (busy) return;
+    if (busy || drawing) return;
     busy = true;
     error = '';
     waiting = '';
@@ -244,7 +265,11 @@
       <p class="error-text">{error}</p>
     {/if}
 
-    {#if !busy && !streamText}
+    {#if drawing}
+      <p class="drawing">{drawing} — the story waits for the picture.</p>
+    {/if}
+
+    {#if !busy && !streamText && !drawing}
       <section class="ask">
         <h2>What do you do?</h2>
         <ol class="choices">
@@ -400,6 +425,15 @@
   .waiting {
     margin: 6px 0 0;
     font-size: 0.8rem;
+    color: var(--text-dim);
+    font-style: italic;
+  }
+  .drawing {
+    margin: 10px 0 0;
+    padding: 10px 12px;
+    border: 1px dashed var(--line, rgba(128, 128, 128, 0.4));
+    border-radius: 8px;
+    font-size: 0.9rem;
     color: var(--text-dim);
     font-style: italic;
   }
