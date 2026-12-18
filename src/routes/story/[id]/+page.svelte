@@ -6,7 +6,6 @@
   import { authToken } from '#lib/config';
   import { socket, type KaiEvent } from '#lib/ws';
   import Memory from './Memory.svelte';
-  import Art from './Art.svelte';
   import Picture from '#lib/Picture.svelte';
   import Share from './Share.svelte';
 
@@ -40,23 +39,6 @@
     return `Chapter ${p.chapter} · ${scene}${p.scene_location ? ` — ${p.scene_location}` : ''}`;
   });
 
-  // The scene's row id is what an art ask is filed against; a position like
-  // "chapter 2, scene 3" cannot be PUT on. Both come from progress, so the
-  // picture on screen and the words above it are read from one place.
-  let sceneId = $derived(story?.progress?.scene_id ?? null);
-  let sceneRef = $derived(story?.progress?.scene_background_ref ?? null);
-  // The newest picture filed for this story — a cover or a portrait drawn
-  // after the scene's first render is still this story's latest picture, and
-  // the player asked to see it here rather than only on the shelf.
-  let latestArt = $derived(story?.progress?.latest_art_ref ?? null);
-  let latestArtSlot = $derived(story?.progress?.latest_art_slot ?? null);
-  let artCaption = $derived(
-    [story?.progress?.scene_title, story?.progress?.scene_location]
-      .filter((part): part is string => typeof part === 'string' && part.length > 0)
-      .join(' — ')
-  );
-
-  /** Re-read where we stand after a picture lands, leaving the transcript alone. */
   /** The play screen's way back: the shelf's ✕ is easy to miss from inside a
    *  story, so the story itself carries the same one-confirm erase. */
   async function deleteStory() {
@@ -90,7 +72,12 @@
       socket.on('turn.delta', onDelta),
       socket.on('turn.complete', onComplete),
       socket.on('turn.error', onTurnError),
-      socket.on('gpu.wake', onWake)
+      socket.on('gpu.wake', onWake),
+      // A picture filed for a turn belongs in the transcript where it was
+      // drawn, so the bus re-reads the history the moment one lands.
+      socket.on('art.attach', (ev: KaiEvent) => {
+        if (mine(ev)) void load();
+      })
     ];
     load();
     return () => offs.forEach((off) => off());
@@ -251,18 +238,7 @@
       {/if}
     </div>
 
-    {#if story}
-      <Art
-        {storyId}
-        sceneId={sceneId}
-        ref={sceneRef}
-        latestRef={latestArt}
-        latestSlot={latestArtSlot}
-        caption={artCaption}
-        autoArt={story.auto_art}
-        onfiled={refreshWhereWeStand}
-      />
-    {/if}
+
 
     {#if error}
       <p class="error-text">{error}</p>
