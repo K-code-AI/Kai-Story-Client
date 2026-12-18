@@ -301,8 +301,12 @@
   }
   .frame {
     position: relative;
+    /* The pictures are drawn near 3:2; a fixed 190 px strip cropped them to a
+     * face. The frame now keeps the picture's own proportion, so the whole
+     * illustration is on screen and grows with the column. */
     --pic-w: 100%;
-    --pic-h: 190px;
+    --pic-h: 100%;
+    aspect-ratio: 3 / 2;
     --pic-radius: 12px;
   }
   .again {
@@ -319,7 +323,7 @@
     font-size: 0.72rem;
   }
   .blank {
-    height: 190px;
+    aspect-ratio: 3 / 2;
     border: 1px dashed var(--border);
     border-radius: 12px;
     display: grid;
