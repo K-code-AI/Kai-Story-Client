@@ -1,6 +1,6 @@
 <script lang="ts">
   import { goto } from '$app/navigation';
-  import { api, ApiError } from '#lib/api';
+  import { api, ApiError, type SystemInfo } from '#lib/api';
   import { saveSession, serverUrl, currentUser, authToken } from '#lib/config';
   import { socket } from '#lib/ws';
   import { onMount } from 'svelte';
@@ -10,11 +10,23 @@
   let password = '';
   let busy = false;
   let error = '';
-  let info: { name: string; version: string } | null = null;
+  let info: SystemInfo | null = null;
+
+  /** The Server's own admin door, wherever this browser thinks the Server is. */
+  $: adminUrl = `${(server || '').trim().replace(/\/+$/, '')}/admin`;
+
+  /** What the Server is not yet able to answer at, in its own words. */
+  $: notReady =
+    info && !info.has_users
+      ? 'This Kai has no accounts yet — its owner creates the first one at /admin.'
+      : info && !info.setup_complete
+        ? 'This Kai is part-way through its setup — its owner finishes it at /admin.'
+        : '';
 
   onMount(() => {
     server = $serverUrl || window.location.origin;
     if ($authToken) goto('/stories');
+    else void probe(); // so "nobody can sign in yet" is said before it is asked
   });
 
   async function probe() {
@@ -70,6 +82,12 @@
     <button type="button" class="probe" on:click={probe} disabled={busy}>
       {info ? `Connected — ${info.name} ${info.version}` : 'Check connection'}
     </button>
+    {#if notReady}
+      <p class="not-ready">
+        {notReady}
+        <a href={adminUrl} target="_blank" rel="noopener">Open the setup page</a>
+      </p>
+    {/if}
 
     <label class="field">
       <span class="dim">Username</span>
@@ -123,5 +141,12 @@
     padding: 8px;
     margin: 2px 0 10px;
     font-size: 0.85rem;
+  }
+  .not-ready {
+    font-size: 0.82rem;
+    border-left: 2px solid var(--border);
+    padding: 6px 10px;
+    margin: 0 0 12px;
+    color: var(--text);
   }
 </style>
