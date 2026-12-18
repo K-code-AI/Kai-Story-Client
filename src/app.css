@@ -1,5 +1,6 @@
 /* Kai-Story dark theme — tuned to docs/ui-reference-play-screen.jpg */
 :root {
+  color-scheme: dark;
   --bg: #0d0f12;
   --bg-raised: #15181d;
   --bg-row: #101318;
@@ -37,6 +38,10 @@ a {
 button {
   font: inherit;
   cursor: pointer;
+  /* Buttons do not inherit colour on their own: the UA hands them
+     `buttontext`, black on a light colour scheme, which on this dark
+     house reads as black-on-gray. Inherit, and the page decides. */
+  color: inherit;
 }
 
 input {
