@@ -44,6 +44,11 @@
   // picture on screen and the words above it are read from one place.
   let sceneId = $derived(story?.progress?.scene_id ?? null);
   let sceneRef = $derived(story?.progress?.scene_background_ref ?? null);
+  // The newest picture filed for this story — a cover or a portrait drawn
+  // after the scene's first render is still this story's latest picture, and
+  // the player asked to see it here rather than only on the shelf.
+  let latestArt = $derived(story?.progress?.latest_art_ref ?? null);
+  let latestArtSlot = $derived(story?.progress?.latest_art_slot ?? null);
   let artCaption = $derived(
     [story?.progress?.scene_title, story?.progress?.scene_location]
       .filter((part): part is string => typeof part === 'string' && part.length > 0)
@@ -233,6 +238,8 @@
         {storyId}
         sceneId={sceneId}
         ref={sceneRef}
+        latestRef={latestArt}
+        latestSlot={latestArtSlot}
         caption={artCaption}
         autoArt={story.auto_art}
         onfiled={refreshWhereWeStand}

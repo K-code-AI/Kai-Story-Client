@@ -27,6 +27,10 @@
     sceneId: number | null;
     /** The scene's background ref, if one has been drawn. */
     ref?: string | null;
+    /** The story's newest filed picture, whatever slot drew it. */
+    latestRef?: string | null;
+    /** Which slot that newest picture was drawn for. */
+    latestSlot?: string | null;
     /** Scene title or place, used for the caption and the starting prompt. */
     caption?: string;
     /** Whether this story lets Kai draw between turns. */
@@ -35,8 +39,21 @@
     onfiled?: () => void;
   }
 
-  let { storyId, sceneId = null, ref = null, caption = '', autoArt = true, onfiled }: Props =
+  let { storyId, sceneId = null, ref = null, latestRef = null, latestSlot = null, caption = '', autoArt = true, onfiled }: Props =
     $props();
+
+  // The slot shows the story's newest picture, not only the scene's first
+  // one: a cover or a portrait filed after the scene's render is still the
+  // latest picture of this story, and the player asked to see it here. The
+  // scene's own background is what shows while nothing newer has been filed.
+  const shownRef = $derived(latestRef ?? ref);
+  const shownCaption = $derived(
+    latestSlot === 'cover'
+      ? 'the story’s cover'
+      : latestSlot === 'portrait'
+        ? 'a portrait for this story'
+        : caption
+  );
 
   let job = $state<PictureJob | null>(null);
   /** True when the render this slot is following was Kai's idea. */
@@ -202,9 +219,9 @@
 </script>
 
 <section class="art">
-  {#if ref}
+  {#if shownRef}
     <div class="frame">
-      <Picture {ref} alt={caption || 'the scene'} />
+      <Picture {shownRef} alt={shownCaption || 'the scene'} />
       {#if drawing}
         <div class="again">
           <span>

@@ -38,6 +38,9 @@ export interface StoryProgress {
   scene_location: string | null;
   /** The scene's background, or null for "nothing drawn for this beat yet". */
   scene_background_ref: string | null;
+  /** The newest picture filed for this story, whatever slot drew it. */
+  latest_art_ref: string | null;
+  latest_art_slot: string | null;
   turns: number;
 }
 
